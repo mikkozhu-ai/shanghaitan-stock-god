@@ -1,5 +1,9 @@
 ﻿
-export type AssetCategory = 'stocks' | 'bonds' | 'commodities' | 'collectibles'
+export type AssetCategory = 'stocks' | 'bonds' | 'commodities' | 'collectibles' | 'property'
+export type OriginId = 'heir' | 'coder' | 'broker' | 'host'
+export type PropertyId = 'SHP01' | 'SHP02' | 'SHP03'
+export type PropertyHolding = { id: PropertyId; loan: number; basis: number; value: number }
+export type PokerActionCard = { id: string; title: string; tag: string; desc: string; kind: 'cash' | 'catalyst' | 'macro' | 'tradingDiscount' | 'financingDiscount'; assetId?: AssetId; amount?: number }
 export type StockRegion = 'cn_stock' | 'global_stock'
 export type AssetId =
   | 'maoyun' | 'ningneng' | 'zhaoshang' | 'yixie' | 'qingguo' | 'qie' | 'dianju' | 'yingsuan'
@@ -60,6 +64,10 @@ export type Result = {
   contributions: Contributions
   coupons: number
   interest: number
+  playerName?: string
+  age?: number
+  origin?: OriginId
+  avatar?: string
 }
 export type Game = {
   id: string
@@ -92,6 +100,21 @@ export type Game = {
   equityHistory: number[]
   achievements: AchievementId[]
   result: Result | null
+  playerName?: string
+  age?: number
+  origin?: OriginId
+  avatar?: string
+  macroScript?: import('../engine/macro').MacroRegime[]
+  pokerChances?: number
+  hand?: import('../engine/poker').Card[]
+  handExchanges?: number
+  selectedCard?: number
+  actionCards?: PokerActionCard[]
+  properties?: PropertyHolding[]
+  propertyPrices?: Record<PropertyId, number>
+  monthlyReports?: { month: number; income: number; expenses: number; net: number }[]
+  interestDiscount?: number
+  tradingDiscount?: number
 }
 export type Action =
   | { type: 'trade'; assetId: AssetId; side: 'buy' | 'sell'; lots: number }
@@ -99,4 +122,8 @@ export type Action =
   | { type: 'visit'; contact: ContactId }
   | { type: 'choose'; choice: number }
   | { type: 'TICK_LIVE' | 'SETTLE_WEEK' }
+  | { type: 'START_NEW_GAME'; seed: number; playerName: string; age: number; origin: OriginId; avatar: string }
+  | { type: 'OPEN_POKER' } | { type: 'EXCHANGE_CARD'; index: number } | { type: 'SHOW_POKER' } | { type: 'TAKE_ACTION'; index: number }
+  | { type: 'SELECT_CARD'; index: number }
+  | { type: 'BUY_PROPERTY'; property: PropertyId; mortgage: boolean } | { type: 'SELL_PROPERTY'; property: PropertyId }
 export type Outcome = { game: Game; message?: string; sound?: 'buy' | 'sell' | 'bell' | 'paper' | 'alarm' }

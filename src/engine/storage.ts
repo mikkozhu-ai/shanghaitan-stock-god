@@ -6,8 +6,8 @@ import { TOTAL_WEEKS, TICKS_PER_WEEK } from '../data/eras'
 import { eventById } from '../data/events'
 import type { AchievementId, Game, Result } from '../types/game'
 
-export const SAVE_KEY = 'shanghaitan-2008-v2'
-const LEGACY_KEY = 'shanghaitan-1992-v1'
+export const SAVE_KEY = 'shanghaitan-pixel-v3'
+const LEGACY_KEYS = ['shanghaitan-1992-v1', 'shanghaitan-2008-v2', 'shanghaitan-pixel-v2']
 export type Archive = { game: Game | null; history: Result[]; medals: AchievementId[]; muted: boolean; tutorial: boolean }
 export type StoragePort = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>
 export const emptyArchive = (): Archive => ({ game: null, history: [], medals: [], muted: false, tutorial: false })
@@ -23,7 +23,7 @@ const assetKnown = (value: unknown) => assets.some(asset => asset.id === value)
 const directionKnown = (value: unknown) => value === 'bullish' || value === 'bearish' || value === 'neutral'
 const medalKnown = (value: unknown): value is AchievementId => achievements.some(item => item.id === value)
 const contributionsValid = (value: unknown) => object(value) &&
-  ['stocks', 'bonds', 'commodities', 'collectibles'].every(key => finite(value[key]))
+  ['stocks', 'bonds', 'commodities', 'collectibles', 'property'].every(key => finite(value[key]))
 
 function resultValid(value: unknown): value is Result {
   return object(value) && typeof value.id === 'string' && integer(value.week, 1, TOTAL_WEEKS)
@@ -59,7 +59,7 @@ function gameValid(value: unknown): value is Game {
     && arrayOf(value.catalysts, item => object(item) && assetKnown(item.assetId) && finite(item.pct))
     && arrayOf(value.news, item => object(item) && typeof item.id === 'string' && typeof item.title === 'string'
       && typeof item.time === 'string' && integer(item.week, 1, TOTAL_WEEKS) && integer(item.dayOfWeek, 1, TICKS_PER_WEEK)
-      && ['stocks', 'bonds', 'commodities', 'collectibles', 'macro'].includes(String(item.category))
+      && ['stocks', 'bonds', 'commodities', 'collectibles', 'property', 'macro'].includes(String(item.category))
       && ['宏观', '传闻', '利好', '利空'].includes(String(item.kind))
       && directionKnown(item.direction)
       && (item.assetId === undefined || assetKnown(item.assetId)))
@@ -75,15 +75,23 @@ function gameValid(value: unknown): value is Game {
     && arrayOf(value.eventDeck, item => typeof item === 'string' && eventById.has(item))
     && (value.event === null || (typeof value.event === 'string' && eventById.has(value.event)))
     && (value.result === null || resultValid(value.result))
+    && (value.playerName === undefined || typeof value.playerName === 'string')
+    && (value.age === undefined || integer(value.age,18,120))
+    && (value.origin === undefined || ['heir','coder','broker','host'].includes(String(value.origin)))
+    && (value.avatar === undefined || /^avatar_(heir|coder|broker|host|female_pro|female_collector)\.jpg$/.test(String(value.avatar)))
+    && (value.pokerChances === undefined || integer(value.pokerChances,0,3))
+    && (value.hand === undefined || (Array.isArray(value.hand) && value.hand.length <= 3 && value.hand.every(card => object(card) && integer(card.rank,2,14) && ['♠','♥','♣','♦'].includes(String(card.suit)))))
+    && (value.properties === undefined || (Array.isArray(value.properties) && value.properties.every(item => object(item) && ['SHP01','SHP02','SHP03'].includes(String(item.id)) && ['loan','basis','value'].every(key => nonnegative(item[key])))))
+    && (value.monthlyReports === undefined || (Array.isArray(value.monthlyReports) && value.monthlyReports.every(item => object(item) && integer(item.month,0,205) && ['income','expenses','net'].every(key => finite(item[key])))))
 }
 
 export function loadArchive(storage?: StoragePort): Archive {
-  try { storage?.removeItem?.(LEGACY_KEY) } catch { /* Unavailable storage must not prevent loading. */ }
+  try { LEGACY_KEYS.forEach(key => storage?.removeItem?.(key)) } catch { /* Unavailable storage must not prevent loading. */ }
   try {
     const raw = storage?.getItem(SAVE_KEY)
     if (!raw) return emptyArchive()
     const { version, archive } = JSON.parse(raw)
-    if (version !== 2 || !object(archive) || !Array.isArray(archive.history) || !Array.isArray(archive.medals)) return emptyArchive()
+    if (version !== 3 || !object(archive) || !Array.isArray(archive.history) || !Array.isArray(archive.medals)) return emptyArchive()
     return {
       game: gameValid(archive.game) ? archive.game : null, history: archive.history.filter(resultValid),
       medals: archive.medals.filter(medalKnown), muted: Boolean(archive.muted), tutorial: Boolean(archive.tutorial),
@@ -100,5 +108,5 @@ export function recordGame(archive: Archive, game: Game): Archive {
 }
 
 export function saveArchive(storage: StoragePort | undefined, archive: Archive) {
-  try { storage?.setItem(SAVE_KEY, JSON.stringify({ version: 2, archive })) } catch { /* Private mode or quota. */ }
+  try { storage?.setItem(SAVE_KEY, JSON.stringify({ version: 3, archive })) } catch { /* Private mode or quota. */ }
 }

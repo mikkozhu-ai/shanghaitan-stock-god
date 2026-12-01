@@ -9,12 +9,14 @@ const eras = [
   { title: '全球宽松与算力新纪元', period: '2021–2025', years: [2021, 2021, 2022, 2022, 2023, 2023, 2024, 2024, 2025, 2025], mood: .003,
     headlines: ['外滩源机构跟踪全球宽松资金流向', '浦东新能源产线迎来扩产竞赛', '全球加息扰动长久期成长股', '洋山港跟踪能源运价与欧洲需求', '张江团队增加生成式 AI 研发投入', '陆家嘴科技基金调研算力基础设施', '沪上黄金柜台迎来避险询价', '张江企业测算推理芯片需求', '浦东机房关注算力调度与用电成本', '陆家嘴年末论坛重估全球 AI 投资'] },
 ] as const
-export const TOTAL_WEEKS = 40
-export const TICKS_PER_WEEK = 5
+export const TOTAL_WEEKS = 824
+export const TICKS_PER_WEEK = 1
 export const weekdays = ['周一', '周二', '周三', '周四', '周五'] as const
 export const eraIndex = (week: number) => Math.min(3, Math.floor((week - 1) / 10))
 export function eraFor(week: number) {
+  const monthIndex = Math.min(205, Math.floor((week - 1) / 4))
+  const year = 2008 + Math.floor((monthIndex + 10) / 12)
   const era = eras[eraIndex(week)]
   const offset = (week - 1) % 10
-  return { ...era, year: era.years[offset], headline: era.headlines[offset] }
+  return { ...era, year, headline: era.headlines[offset] }
 }

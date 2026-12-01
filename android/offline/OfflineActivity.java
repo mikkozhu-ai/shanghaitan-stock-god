@@ -66,11 +66,15 @@ public final class OfflineActivity extends Activity {
     }
 
     private static String mimeType(String extension) {
-        switch (extension) {
+        switch (extension.toLowerCase()) {
             case "html": return "text/html";
             case "js": return "text/javascript";
             case "css": return "text/css";
             case "svg": return "image/svg+xml";
+            case "jpg":
+            case "jpeg": return "image/jpeg";
+            case "png": return "image/png";
+            case "webp": return "image/webp";
             default: return null;
         }
     }

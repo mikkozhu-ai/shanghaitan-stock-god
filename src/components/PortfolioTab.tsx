@@ -5,14 +5,15 @@ import { borrowingLimit, equity, holdingValue, interestRate, marketValue, ruleFo
 import type { AssetId, Game } from '../types/game'
 import { SparklineSvg } from './SparklineSvg'
 import { Field, money, signed, tone, type Dispatch } from './ui'
+import { properties as homeSpecs } from '../data/properties'
 
 export function PortfolioTab({ game, dispatch }: { game: Game; dispatch: Dispatch }) {
   const [amount, setAmount] = useState('')
   const [side, setSide] = useState<'borrow' | 'repay'>('borrow')
   const holdings = assets.filter(asset => game.positions[asset.id])
-  const gross = game.cash + marketValue(game)
+  const gross = game.cash + marketValue(game) + (game.properties??[]).reduce((s,item)=>s+item.value,0)
   const weights = [{ id: 'cash', label: '现金', color: '#777c6b', value: game.cash }, ...categories.map(category => ({
-    ...category, value: assets.reduce((sum, asset) => sum + (asset.category === category.id ? holdingValue(game, asset.id) : 0), 0),
+    ...category, value: category.id === 'property' ? (game.properties??[]).reduce((sum,item)=>sum+item.value,0) : assets.reduce((sum, asset) => sum + (asset.category === category.id ? holdingValue(game, asset.id) : 0), 0),
   }))]
   const limit = side === 'borrow' ? borrowingLimit(game) : Math.min(game.cash, game.debt)
   const order = Number(amount)
@@ -51,8 +52,11 @@ export function PortfolioTab({ game, dispatch }: { game: Game; dispatch: Dispatc
         <button className="outline compact" onClick={() => sell(asset.id)} aria-label={`平仓 ${asset.name}`}>平仓</button>
       </article>
     })}</div>
+    {(game.properties??[]).length>0&&<><h3 className="section-title">上海房产</h3>{game.properties!.map(home=>{const spec=homeSpecs.find(item=>item.id===home.id)!;return <article className="panel hold-row" key={home.id}><div><strong>{spec.name}</strong><small>月租 ¥{spec.rent.toLocaleString()} · 月供 ¥{spec.payment.toLocaleString()}</small></div><div><b>{money(home.value)}</b><small>待还房贷 {money(home.loan)}</small></div><button className="outline compact" onClick={()=>dispatch({type:'SELL_PROPERTY',property:home.id})}>卖出结清</button></article>})}</>}
+    <h3 className="section-title">每月固定收支账本</h3>
+    <div className="panel ledger"><div><span>薪资 / 公关收入</span><b>{game.origin==='coder'?'¥26,000':game.origin==='broker'?'¥18,000':game.origin==='host'?'¥8,000–32,000':'¥0'}</b></div><div><span>国债月息</span><b>按持仓计息</b></div><div><span>房租收入</span><b>¥{(game.properties??[]).reduce((s,item)=>s+(homeSpecs.find(p=>p.id===item.id)?.rent??0),0).toLocaleString()}</b></div><div><span>生活费 / 房租</span><b className="down">− ¥{Math.max(0,(game.origin==='heir'?18000:game.origin==='coder'?9000:game.origin==='broker'?8000:9500)-((game.properties??[]).length&&game.origin!=='heir'?4500:0)).toLocaleString()}</b></div><div><span>房贷月供</span><b className="down">− ¥{(game.properties??[]).reduce((s,item)=>s+(item.loan>0?Math.min(item.loan,homeSpecs.find(p=>p.id===item.id)?.payment??0):0),0).toLocaleString()}</b></div></div>
     <section className="panel financing">
-      <div className="panel-heading"><h3>陆家嘴融资配资</h3><b>周息 {(interestRate(game) * 100).toFixed(1)}%</b></div>
+      <div className="panel-heading"><h3>陆家嘴融资配资</h3><b>月息 {(interestRate(game) * 100).toFixed(1)}%</b></div>
       <div className="loan-balances"><span>待还 <b>{money(game.debt)}</b></span><span>可借 <b>{money(borrowingLimit(game))}</b></span></div>
       <div className="category-tabs trade-side" role="group" aria-label="融资操作">
         <button aria-pressed={side === 'borrow'} onClick={() => setSide('borrow')}>借入</button>

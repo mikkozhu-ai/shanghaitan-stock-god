@@ -1,7 +1,7 @@
 {
   "name": "shanghaitan-stock-god",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite --configLoader runner",
@@ -11,9 +11,9 @@
     "test:watch": "vitest --configLoader runner"
   },
   "dependencies": {
+    "@capacitor/core": "^7.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "@capacitor/core": "^7.0.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@capacitor/android": "^7.0.0",

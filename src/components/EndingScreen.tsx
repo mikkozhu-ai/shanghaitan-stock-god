@@ -14,7 +14,8 @@ export function EndingScreen({ result, onRestart, onHome, onCopy }: {
   const summary = `《上海滩股神 · 2008–2025 陆家嘴风云》\n${ending.title}｜第 ${result.week} 周收官\n净资产 ${money(result.equity)}｜总收益 ${percent(gain)}\n${categories.map(item => `${item.label} ${signed(result.contributions[item.id])}`).join(' · ')}`
   return <main className="main ending-main">
     <article className="ending-paper">
-      <header><p className="eyebrow">2008–2025 · 陆家嘴风云</p><h1>陆家嘴财经人物特刊</h1></header>
+      <header><img className="ending-avatar pixel-art" src={`./art/${result.avatar ?? 'avatar_coder.jpg'}`} alt="主角像素半身像"/><p className="eyebrow">2008–2025 · 陆家嘴风云</p><h1>2025 陆家嘴风云人物特刊</h1><p>{result.playerName ?? '陈默'} · {result.age ?? '—'}岁</p></header>
+      <img className="ending-scene pixel-art" src="./art/scene_lujiazui_night.jpg" alt="陆家嘴雨夜"/>
       <div className="ending-title"><span className="seal" aria-hidden="true">收官</span><div><h2>{ending.title}</h2><p>{ending.note}</p></div></div>
       <div className="ending-net"><span>第 {result.week} 周 · 终局净资产</span><strong>{money(result.equity)}</strong><b className={tone(gain)}>{percent(gain)}</b></div>
       <SparklineSvg detailed data={result.equityHistory} color={`var(--${tone(gain)})`} label="终局周度净资产走势图" range={['开局', `第 ${result.week} 周`]} />

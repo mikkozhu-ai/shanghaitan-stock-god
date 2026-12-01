@@ -1,377 +1,179 @@
-﻿
 import { describe, expect, it } from 'vitest'
-import { assetById, assets, categories } from '../../data/assets'
-import { eraFor, TOTAL_WEEKS } from '../../data/eras'
-import { eventById, events } from '../../data/events'
-import type { Action, AssetId, Game, Outlook } from '../../types/game'
-import { activeIntel, EVENT_WEEKS, newGame, reduceGame, resolveEnding } from '../gameReducer'
-import { auctionCatalyst, auctionSeason, expectedMove, round } from '../market'
-import { emptyArchive, loadArchive, recordGame, SAVE_KEY, saveArchive, type StoragePort } from '../storage'
-import { borrowingLimit, equity, holdingValue, interestRate, marginWarning, maxBuyLots, quote } from '../trading'
+import { assets } from '../../data/assets'
+import { properties } from '../../data/properties'
+import { createV3Game, reduceGame } from '../gameReducer'
+import { generateMacro, timelineDate, TOTAL_WEEKS } from '../macro'
+import { compareHands, deal, deck, drawActionCards, evaluateHand, replaceCard, type Card } from '../poker'
+import { emptyArchive, loadArchive, SAVE_KEY, saveArchive, type StoragePort } from '../storage'
+import type { Game, OriginId, PokerActionCard } from '../../types/game'
+import { equity, interestRate, quote } from '../trading'
 
-const run = (game: Game, action: Action) => reduceGame(game, action).game
-const tick = (game: Game) => run(game, { type: 'TICK_LIVE' })
-const settle = (game: Game) => run(game, { type: 'SETTLE_WEEK' })
-const buy = (game: Game, assetId: AssetId, lots = 1) => run(game, { type: 'trade', assetId, side: 'buy', lots })
-const sell = (game: Game, assetId: AssetId, lots = 1) => run(game, { type: 'trade', assetId, side: 'sell', lots })
-const visit = (game: Game, contact: keyof Game['contacts']) => run(game, { type: 'visit', contact })
+const hand=(...cards:Card[])=>cards
+const c=(rank:number,suit:Card['suit']='♠'):Card=>({rank,suit})
+const act=(game:Game,action:Parameters<typeof reduceGame>[1])=>reduceGame(game,action).game
+const settle=(game:Game)=>game.event ? act(game,{type:'choose',choice:0}) : act(game,{type:'SETTLE_WEEK'})
 
-function neutralOutlook(mood = 0): Outlook {
-  const outlook = { mood, signals: { ...newGame(2008).outlook.signals }, auctionDraw: .99 }
-  for (const asset of assets) outlook.signals[asset.id] = 0
-  return outlook
-}
-
-function memoryStorage() {
-  const values = new Map<string, string>()
-  const storage: StoragePort = {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => { values.set(key, value) },
-    removeItem: key => { values.delete(key) },
-  }
-  return storage
-}
-
-describe('四分类与交易', () => {
-  it('逐一校验 18 个独立标的的名称、编号、开局报价与地区，并可在开局买入每一只', () => {
-    const expected = {
-      maoyun: ['601519', '沪江茅韵', 118, 'stocks', 'cn_stock'],
-      ningneng: ['301750', '浦江宁能', 36.5, 'stocks', 'cn_stock'],
-      zhaoshang: ['601036', '申城招商行', 15.8, 'stocks', 'cn_stock'],
-      yixie: ['301760', '东方医械', 48, 'stocks', 'cn_stock'],
-      qingguo: ['QGTK', '青果科技', 62, 'stocks', 'global_stock'],
-      qie: ['QEHL', '企鹅互联', 44, 'stocks', 'global_stock'],
-      dianju: ['DJQC', '电驹汽车', 28.5, 'stocks', 'global_stock'],
-      yingsuan: ['YSXP', '英算芯片', 32, 'stocks', 'global_stock'],
-      cn10y: ['019501', '十年国债', 100, 'bonds'],
-      treasury_short: ['204001', '短期国债', 100, 'bonds'],
-      gold: ['AU9999', '沪金现货（黄金）', 215, 'commodities'],
-      copper: ['CU8888', '沪铜主力（铜）', 380, 'commodities'],
-      oil: ['OIL888', '国际原油（石油）', 420, 'commodities'],
-      crypto: ['BTCX', '比特链（数字币）', 85, 'commodities'],
-      painting: ['ART01', '海派名家字画', 6800, 'collectibles'],
-      porcelain: ['ART02', '清代官窑青花', 15500, 'collectibles'],
-      watch: ['ART03', '瑞士限量名表', 9200, 'collectibles'],
-      liquor: ['ART04', '陈年稀缺佳酿', 4200, 'collectibles'],
-    }
-    const game = newGame(2008)
-    expect(categories.map(category => category.id)).toEqual(['stocks', 'bonds', 'commodities', 'collectibles'])
-    expect(assets).toHaveLength(18)
-    expect(new Set(assets.map(asset => asset.code)).size).toBe(18)
-    expect(Object.keys(game.market)).toHaveLength(18)
-    expect(game.cash).toBe(100_000)
-    for (const asset of assets) {
-      const { id, code, name, initial, category, region } = asset
-      expect([code, name, initial, category, ...(region ? [region] : [])]).toEqual(expected[id])
-      expect(game.market[id]).toEqual({ price: initial, close: initial, history: [initial], tickChange: 0 })
-      expect(buy(game, id).positions[id]).toBeDefined()
-    }
+describe('扎金花规则',()=>{
+  it('识别全部六档牌型并按豹子到散牌排序',()=>{
+    const hands=[hand(c(4),c(4,'♥'),c(4,'♦')),hand(c(12),c(13),c(14)),hand(c(2),c(5),c(8)),hand(c(2),c(3,'♥'),c(4,'♣')),hand(c(9),c(9,'♥'),c(2)),hand(c(2),c(6,'♥'),c(10,'♣'))]
+    expect(hands.map(h=>evaluateHand(h).tier)).toEqual([6,5,4,3,2,1])
+    expect(evaluateHand(hand(c(14),c(2,'♥'),c(3,'♣'))).tier).toBe(3)
+    expect(evaluateHand(hand(c(14),c(2),c(3))).tier).toBe(5)
+    expect(compareHands(hand(c(14),c(13,'♥'),c(12,'♣')),hand(c(9),c(8,'♥'),c(7,'♣')))).toBeGreaterThan(0)
+    expect(compareHands(hand(c(14),c(2,'♥'),c(3,'♣')),hand(c(5),c(4,'♥'),c(3,'♣')))).toBeLessThan(0)
   })
-
-  it.each([
-    { id: 'maoyun', price: 1000, units: 10, commission: 15, min: 1 },
-    { id: 'cn10y', price: 1000, units: 10, commission: 2, min: 1 },
-    { id: 'gold', price: 10_000, units: 1, commission: 12, min: 1 },
-    { id: 'porcelain', price: 10_000, units: 1, commission: 120, min: 10 },
-  ] as const)('正确计算 $id 的交易单位、双向费用和最低佣金', ({ id, price, units, commission, min }) => {
-    expect(quote(id, price, 1)).toEqual({ units, gross: 10_000, commission, cost: 10_000 + commission, proceeds: 10_000 - commission })
-    expect(quote(id, 1, 1).commission).toBe(min)
-    const game = newGame(2008)
-    const marketPrice = game.market[id].price
-    const fill = quote(id, marketPrice, 1)
-    const bought = buy(game, id)
-    expect(bought.positions[id]).toEqual({ units, basis: fill.cost })
-    expect(bought.cash).toBe(round(game.cash - fill.cost))
-    const sold = sell(bought, id)
-    expect(sold.positions[id]).toBeUndefined()
-    expect(sold.cash).toBe(round(bought.cash + fill.proceeds))
-    expect(sold.realized[assetById[id].category]).toBe(round(-2 * fill.commission))
-    expect(maxBuyLots(id, fill.cost - .01, marketPrice)).toBe(0)
-    expect(maxBuyLots(id, fill.cost, marketPrice)).toBe(1)
+  it('标准 52 张无重复发牌，换牌只替换指定位置',()=>{
+    expect(deck()).toHaveLength(52)
+    for(let seed=1;seed<60;seed++){const cards=deal(seed);expect(cards).toHaveLength(3);expect(new Set(cards.map(x=>`${x.suit}${x.rank}`)).size).toBe(3)}
+    const original=deal(22), changed=replaceCard(original,1,999)
+    expect(changed[0]).toEqual(original[0]);expect(changed[2]).toEqual(original[2]);expect(changed[1]).not.toEqual(original[1])
   })
-
-  it('拒绝零、负数、小数、溢出订单、超卖和预算外订单，部分卖出分摊成本', () => {
-    const game = newGame(52)
-    for (const lots of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER]) {
-      expect(buy(game, 'painting', lots)).toBe(game)
+  it('普通角色每局换牌一次，男模两次，行动卡立即执行',()=>{
+    for(const [origin,max] of [['coder',1],['host',2]] as [OriginId,number][]) {
+      let game:Game={...createV3Game(33,{playerName:'玩家',age:24,origin,avatar:'avatar_host.jpg'}),pokerChances:1}
+      game=act(game,{type:'OPEN_POKER'})
+      for(let i=0;i<max;i++) game=act(game,{type:'EXCHANGE_CARD',index:i%3})
+      const before=game.handExchanges
+      game=act(game,{type:'EXCHANGE_CARD',index:0})
+      expect(game.handExchanges).toBe(before)
+      game=act(game,{type:'SHOW_POKER'})
+      expect(game.actionCards).toHaveLength(3)
+      const beforeCash=game.cash
+      game=act(game,{type:'TAKE_ACTION',index:game.actionCards!.findIndex(x=>x.kind==='cash')})
+      expect(game.cash).toBeGreaterThanOrEqual(beforeCash)
     }
-    expect(sell(game, 'painting')).toBe(game)
-    const held = buy(game, 'painting', 3)
-    const remaining = sell(held, 'painting', 1)
-    expect(remaining.positions.painting).toEqual({ units: 2, basis: round(held.positions.painting!.basis * 2 / 3) })
-    expect(sell(remaining, 'painting', 3)).toBe(remaining)
   })
 })
 
-describe('盘中节拍与周结', () => {
-  it('五次节拍逐条刷新资讯和行情，只有周五落盘并进入下一周', () => {
-    let game = newGame(108)
-    expect(game.news).toEqual([])
-    for (let day = 1; day <= 5; day++) {
-      const before = game
-      game = tick(before)
-      expect(game.news).toHaveLength(day)
-      expect(game.news[0]).toMatchObject({ id: `1-${day}`, week: 1, dayOfWeek: day })
-      expect(game.news[0].time).toMatch(/^\d\d:\d\d$/)
-      expect(game.news[0].title).not.toBe('')
-      expect(['bullish', 'bearish', 'neutral']).toContain(game.news[0].direction)
-      expect(game.news[0].assetId ? assetById[game.news[0].assetId].category : 'macro').toBe(game.news[0].category)
-      expect(assets.some(({ id }) => game.market[id].price !== before.market[id].price)).toBe(true)
-      for (const quote of Object.values(game.market)) {
-        expect(Number.isFinite(quote.price)).toBe(true)
-        expect(quote.price).toBeGreaterThan(0)
-        expect(quote.history).toHaveLength(day === 5 ? 2 : 1)
-      }
-      for (const { id } of assets) expect(game.market[id].tickChange).toBe(game.market[id].price - before.market[id].price)
-      if (day < 5) {
-        expect(game.week).toBe(1)
-        expect(game.dayOfWeek).toBe(day)
-        expect(game.reports).toHaveLength(0)
-      }
-    }
-    expect(game).toMatchObject({ week: 2, dayOfWeek: 0, points: 3, event: null, equityHistory: [100_000, 100_000] })
-    expect(game.reports).toEqual([{ week: 1, equity: 100_000, change: 0, coupons: 0, interest: 0 }])
-    const withoutFlash = (state: Game) => ({ ...state, market: assets.map(({ id }) => {
-      const { price, history, close } = state.market[id]
-      return { price, history, close }
-    }) })
-    expect(withoutFlash(game)).toEqual(withoutFlash(settle(newGame(108))))
-    expect(withoutFlash(game)).toEqual(withoutFlash(settle(tick(tick(newGame(108))))))
+describe('架空宏观与完整人生时间轴',()=>{
+  it('同 seed 可复现，不同 seed 洗出不同周期序列，段长在 6–14 月',()=>{
+    expect(generateMacro(17)).toEqual(generateMacro(17))
+    expect(generateMacro(17).map(x=>x.name)).not.toEqual(generateMacro(18).map(x=>x.name))
+    expect(generateMacro(17).every(x=>x.duration>=6&&x.duration<=14)).toBe(true)
+    expect(generateMacro(17).at(-1)!.startMonth+generateMacro(17).at(-1)!.duration).toBe(206)
   })
+  it('从 2008.11 W1 推进至 2025.12 W4 完赛，年龄从 24 增至 41',()=>{
+    expect(TOTAL_WEEKS).toBe(824)
+    expect(timelineDate(1)).toMatchObject({year:2008,month:11,weekOfMonth:1})
+    expect(timelineDate(824)).toMatchObject({year:2025,month:12,weekOfMonth:4})
+    let game=createV3Game(101,{playerName:'陈默',age:24,origin:'coder',avatar:'avatar_coder.jpg'})
+    let guard=0;while(!game.result&&guard++<1200)game=settle(game)
+    expect(game.week).toBe(824);expect(game.result?.week).toBe(824);expect(game.age).toBe(41)
+    expect(game.cash).toBeGreaterThanOrEqual(0);expect(Number.isFinite(equity(game))).toBe(true)
+  },30000)
+})
 
-  it('兑现各篇章的独立趋势，且同一配置下资讯多空双向改变收盘', () => {
-    expect([1, 10, 11, 20, 21, 30, 31, 40].map(week => eraFor(week).year))
-      .toEqual([2008, 2010, 2011, 2015, 2016, 2020, 2021, 2025])
-    expect([1, 11, 21, 31].map(week => eraFor(week).title)).toEqual([
-      '陆家嘴寒冬与四万亿复苏', '浦东自贸与移动互联浪潮', '核心资产与新能源崛起', '全球宽松与算力新纪元',
-    ])
-    const neutral = neutralOutlook()
-    const opening = { ...newGame(24), outlook: neutral }
-    const closeInWeek = (week: number, id: AssetId) => settle({ ...opening, week }).market[id].price
-    expect(closeInWeek(3, 'ningneng')).toBeLessThan(closeInWeek(23, 'ningneng'))
-    expect(closeInWeek(23, 'yingsuan')).toBeLessThan(closeInWeek(38, 'yingsuan'))
-    expect(expectedMove('qingguo', 12, neutral)).toBeGreaterThan(expectedMove('qingguo', 2, neutral))
-    expect(expectedMove('maoyun', 12, neutral)).toBeLessThan(0)
-    expect(expectedMove('cn10y', 1, neutralOutlook(-.09))).toBeGreaterThan(expectedMove('cn10y', 1, neutral))
-    expect(expectedMove('zhaoshang', 1, neutralOutlook(-.09))).toBeLessThan(expectedMove('zhaoshang', 1, neutral))
-    const beforeBulletin = tick(opening)
-    const withSignal = (signal: number) => tick({
-      ...beforeBulletin,
-      outlook: { ...neutral, signals: { ...neutral.signals, maoyun: signal } },
-    })
-    const up = withSignal(1)
-    const down = withSignal(-1)
-    expect(up.news[0]).toMatchObject({ assetId: 'maoyun', direction: 'bullish' })
-    expect(down.news[0]).toMatchObject({ assetId: 'maoyun', direction: 'bearish' })
-    const isolateNews = (game: Game) => settle({ ...game, outlook: neutral }).market.maoyun.close
-    expect(isolateNews(up)).toBeGreaterThan(isolateNews(withSignal(0)))
-    expect(isolateNews(down)).toBeLessThan(isolateNews(withSignal(0)))
-    expect(settle(newGame(24)).market.ningneng).not.toEqual(settle(newGame(25)).market.ningneng)
+describe('出身、资产与现金流',()=>{
+  it('四种出身配置真实生效，标的货架共 21 项',()=>{
+    const expected={heir:800000,coder:150000,broker:120000,host:80000}
+    for(const origin of Object.keys(expected) as OriginId[]){const g=createV3Game(4,{playerName:'测试',age:24,origin,avatar:'avatar_coder.jpg'});expect(g.cash).toBe(expected[origin]);expect(g.origin).toBe(origin)}
+    expect(createV3Game(4,{playerName:'x',age:24,origin:'heir',avatar:'avatar_heir.jpg'}).properties?.[0].id).toBe('SHP02')
+    expect(assets).toHaveLength(18);expect(properties).toHaveLength(3)
+    expect(assets.filter(x=>x.category==='stocks')).toHaveLength(8)
+    expect(assets.filter(x=>x.category==='bonds')).toHaveLength(2)
+    expect(assets.filter(x=>x.category==='commodities')).toHaveLength(4)
+    expect(assets.filter(x=>x.category==='collectibles')).toHaveLength(4)
+    for(const origin of Object.keys(expected) as OriginId[]){const g=createV3Game(4,{playerName:'测试',age:24,origin,avatar:'avatar_coder.jpg'});expect(equity(g)).toBe(g.equityHistory[0])}
+    const broker=createV3Game(4,{playerName:'券商',age:24,origin:'broker',avatar:'avatar_broker.jpg'})
+    const regular=createV3Game(4,{playerName:'码农',age:24,origin:'coder',avatar:'avatar_coder.jpg'})
+    expect(quote('maoyun',100,1000,broker).commission).toBe(quote('maoyun',100,1000,regular).commission/2)
+    expect(interestRate(broker)).toBe(.003)
   })
-
-  it('商战抉择将本期催化写入标的收盘，无资金时仍可选免费方案恢复交易', () => {
-    const game = { ...newGame(25), event: 'lab', week: 21 }
-    const invested = run(game, { type: 'choose', choice: 0 })
-    const passed = run(game, { type: 'choose', choice: 1 })
-    expect(invested).toMatchObject({ cash: 99_320, reputation: 2, event: null })
-    expect(settle(invested).market.ningneng.close).toBeGreaterThan(settle(passed).market.ningneng.close)
-    const shortOfCash = { ...game, cash: 0 }
-    expect(run(shortOfCash, { type: 'choose', choice: 0 })).toBe(shortOfCash)
-    expect(run(shortOfCash, { type: 'choose', choice: 1 }).event).toBeNull()
+  it('按揭扣首付、月租入账、月供扣除、卖出清贷返还净值',()=>{
+    let game=createV3Game(5,{playerName:'二代',age:24,origin:'heir',avatar:'avatar_heir.jpg'})
+    game=act(game,{type:'BUY_PROPERTY',property:'SHP01',mortgage:true})
+    expect(game.cash).toBe(440000);expect(game.properties?.find(item=>item.id==='SHP01')?.loan).toBe(840000)
+    const before=game.cash
+    for(let i=0;i<4;i++)game=settle(game)
+    expect(game.cash).toBeLessThan(before);expect(game.cash).toBeGreaterThan(before-2000)
+    const netBefore=equity(game)
+    game=act(game,{type:'SELL_PROPERTY',property:'SHP01'})
+    expect(game.properties?.some(item=>item.id==='SHP01')).toBe(false);expect(game.properties?.some(item=>item.id==='SHP02')).toBe(true);expect(game.cash).toBeGreaterThan(440000);expect(equity(game)).toBeGreaterThan(0);expect(netBefore).toBeGreaterThan(0)
+    const poor=createV3Game(5,{playerName:'码农',age:24,origin:'coder',avatar:'avatar_coder.jpg'})
+    expect(act(poor,{type:'BUY_PROPERTY',property:'SHP01',mortgage:true}).cash).toBe(poor.cash)
   })
-
-  it('春秋场及人脉情报在下周真实影响藏品，仅消耗每周三个行动点', () => {
-    const game = settle(newGame(15))
-    expect(game.week).toBe(2)
-    const setup = { ...game, nextOutlook: { ...neutralOutlook(), auctionDraw: .75 } }
-    const afterVisit = visit(setup, 'shen')
-    const lin = visit(afterVisit, 'lin')
-    const zhang = visit(lin, 'zhang')
-    expect(zhang.points).toBe(0)
-    expect(zhang.contacts).toMatchObject({ shen: 2, lin: 2, zhang: 2 })
-    expect(visit(zhang, 'laolu')).toBe(zhang)
-    const linNote = lin.intel[0]
-    expect(linNote.text).toContain('85%')
-    const linAsset = assetById[linNote.assetId!]
-    expect(linAsset.region === 'global_stock' || linAsset.category === 'commodities').toBe(true)
-    expect(activeIntel(lin, linAsset.id)).toBe(linNote)
-    expect(assetById[zhang.intel[0].assetId!].region).toBe('cn_stock')
-    expect(zhang.intel[0].badge).toMatch(/主力(吸筹|派发)/)
-    expect(auctionSeason(3)).toBe('春拍')
-    expect(auctionSeason(8)).toBe('秋拍')
-    const boostedWeek = settle(zhang)
-    const baseWeek = settle(setup)
-    expect(boostedWeek.points).toBe(3)
-    expect(boostedWeek.auctionBoost).toBeGreaterThan(0)
-    expect(boostedWeek.nextAuctionBoost).toBe(0)
-    expect(auctionCatalyst(3, boostedWeek.outlook, boostedWeek.auctionBoost)).toBeGreaterThan(0)
-    expect(auctionCatalyst(3, baseWeek.outlook, baseWeek.auctionBoost)).toBeLessThan(0)
-    expect(settle(boostedWeek).market.painting.close).toBeGreaterThan(settle(baseWeek).market.painting.close)
-  })
-
-  it('周结按两种国债的周收盘市值累计派息，盘中及空仓不发放', () => {
-    const initial = buy(buy(newGame(42), 'cn10y', 30), 'treasury_short', 30)
-    const firstTick = tick(initial)
-    expect(firstTick.coupons).toBe(0)
-    expect(firstTick.cash).toBe(initial.cash)
-    expect(assetById.cn10y.yield).toBe(.036)
-    expect(assetById.treasury_short.yield).toBe(.025)
-    let game = firstTick
-    let cumulative = 0
-    for (let week = 1; week <= 4; week++) {
-      const cash = game.cash
-      game = settle(game)
-      const coupon = round(round(holdingValue(game, 'cn10y') * .036 / 52) + round(holdingValue(game, 'treasury_short') * .025 / 52))
-      expect(coupon).toBeGreaterThan(34)
-      expect(coupon).toBeLessThan(37)
-      expect(game.cash).toBe(round(cash + coupon))
-      cumulative = round(cumulative + coupon)
-      expect(game.coupons).toBe(cumulative)
-      expect(game.reports[0].coupons).toBe(coupon)
-    }
-    expect(settle(newGame(42)).coupons).toBe(0)
-  })
-
-  it('最高融至一倍净资产，区分普通利率与老陆 Lv.3 利率，支持部分还款', () => {
-    const opening = newGame(8)
-    expect(borrowingLimit(opening)).toBe(100_000)
-    expect(run(opening, { type: 'borrow', amount: 100_000.01 })).toBe(opening)
-    const borrowed = run(opening, { type: 'borrow', amount: 100_000 })
-    expect(borrowed.cash).toBe(200_000)
-    expect(borrowingLimit(borrowed)).toBe(0)
-    expect(interestRate(borrowed)).toBe(.022)
-    expect(settle(borrowed)).toMatchObject({ cash: 197_800, debt: 100_000, interest: 2_200 })
-    expect(settle(borrowed).reports[0]).toMatchObject({ interest: 2_200, equity: 97_800 })
-    const friendly = visit(visit(borrowed, 'laolu'), 'laolu')
-    expect(friendly.contacts.laolu).toBe(3)
-    expect(friendly.intel[0].text).toMatch(/(股市|国债|大宗\/币)相对占优/)
-    expect(interestRate(friendly)).toBe(.014)
-    expect(settle(friendly)).toMatchObject({ cash: 198_600, debt: 100_000, interest: 1_400 })
-    expect(run(borrowed, { type: 'repay', amount: 12_000 })).toMatchObject({ cash: 188_000, debt: 88_000 })
-  })
-
-  it('25% 红色警戒含边界，现金不足部分利息计入负债，净资产为零或负数触发强平', () => {
-    const opening = newGame(99)
-    expect(marginWarning({ ...opening, cash: 2_500, debt: 2_000 })).toBe(true)
-    expect(marginWarning({ ...opening, cash: 2_500.01, debt: 2_000 })).toBe(false)
-    const debtOnly = settle({ ...opening, cash: 0, debt: 2_000 })
-    expect(debtOnly).toMatchObject({ cash: 0, debt: 2044, result: { ending: 'bust', equity: -2044 } })
-    expect(settle({ ...opening, cash: 2044, debt: 2_000 })).toMatchObject({
-      cash: 0, debt: 0, positions: {}, result: { ending: 'bust', equity: 0 },
-    })
-    const holding = buy(opening, 'gold')
-    const distressed = settle({ ...holding, cash: 0, debt: 5_000 })
-    expect(distressed.positions).toEqual({})
-    expect(distressed.result?.ending).toBe('bust')
-    expect(distressed.result?.contributions.commodities).not.toBe(0)
-    expect(equity(distressed)).toBe(distressed.result?.equity)
-    expect(tick(distressed)).toBe(distressed)
+  it('月底生成收支账单并累积牌局机会且余额不会为负',()=>{
+    let game=createV3Game(6,{playerName:'码农',age:24,origin:'coder',avatar:'avatar_coder.jpg'})
+    for(let i=0;i<4;i++)game=settle(game)
+    expect(game.monthlyReports).toHaveLength(1);expect(game.monthlyReports?.[0].net).toBe(17000);expect(game.pokerChances).toBe(2)
+    expect(game.cash).toBeGreaterThanOrEqual(0)
   })
 })
 
-describe('40 周长局与结局', () => {
-  it.each([1, 2008, 2025, 78901])('种子 %i 完整模拟，保留有效行情、快讯、周报与不重复事件', seed => {
-    expect(events.length).toBeGreaterThanOrEqual(12)
-    expect(new Set(events.map(event => event.id)).size).toBe(events.length)
-    expect(new Set(events.map(event => event.title)).size).toBe(events.length)
-    let game = newGame(seed)
-    expect(game).toEqual(newGame(seed))
-    for (const id of ['qingguo', 'cn10y', 'copper', 'painting'] as const) game = buy(game, id, 2)
-    expect(game.achievements).toContain('diversified')
-    game = run(game, { type: 'borrow', amount: 5000 })
-    const sceneWeeks: number[] = []
-    const scenes = new Set<string>()
-    const titles = new Set<string>()
-    for (let week = 1; week <= TOTAL_WEEKS; week++) {
-      for (let day = 1; day <= 5; day++) {
-        const previous = game.market
-        game = tick(game)
-        const latest = game.news[0]
-        expect(latest.id).toBe(`${week}-${day}`)
-        expect(titles.has(latest.title)).toBe(false)
-        titles.add(latest.title)
-        expect(game.news).toHaveLength(Math.min(60, (week - 1) * 5 + day))
-        expect([game.cash, game.debt, game.coupons, game.interest, equity(game)].every(Number.isFinite)).toBe(true)
-        expect(game.cash).toBeGreaterThanOrEqual(0)
-        expect(game.debt).toBeGreaterThanOrEqual(0)
-        for (const { price, history, tickChange } of Object.values(game.market)) {
-          expect(price).toBeGreaterThan(0)
-          expect(Number.isFinite(price) && Number.isFinite(tickChange)).toBe(true)
-          expect(history.every(close => Number.isFinite(close) && close > 0)).toBe(true)
-          expect(history).toHaveLength(Math.min(20, week + Number(day === 5)))
-        }
-        if (day === 5) {
-          expect(Math.abs(game.market.cn10y.close / previous.cn10y.close - 1)).toBeLessThanOrEqual(.0041)
-          expect(Math.abs(game.market.treasury_short.close / previous.treasury_short.close - 1)).toBeLessThanOrEqual(.0011)
-        }
-      }
-      expect(game.reports[0].week).toBe(week)
-      expect(game.equityHistory).toHaveLength(week + 1)
-      if (game.event) {
-        const scene = game.event
-        expect(eventById.get(scene)?.availableFrom).toBeLessThanOrEqual(game.week)
-        expect(scenes.has(scene)).toBe(false)
-        expect(settle(game)).toBe(game)
-        expect(tick(game)).toBe(game)
-        sceneWeeks.push(week)
-        scenes.add(scene)
-        game = run(game, { type: 'choose', choice: 1 })
-        expect(game.event).toBeNull()
-      }
-    }
-    expect(sceneWeeks).toEqual(EVENT_WEEKS)
-    expect(game.reports).toHaveLength(40)
-    expect(game.result).toMatchObject({ week: 40, equity: equity(game), equityHistory: game.equityHistory })
-    expect(Object.values(game.result!.contributions).every(Number.isFinite)).toBe(true)
-    expect(settle(game)).toBe(game)
+describe('行动卡结构与结算副作用',()=>{
+  it('三张牌均为结构化数据且包含可读效果说明',()=>{
+    const cards=drawActionCards(4,'broker',72)
+    expect(cards).toHaveLength(3)
+    expect(cards.every(x=>x.id&&x.title&&x.tag&&x.desc&&x.kind)).toBe(true)
   })
-
-  it.each([
-    [2_000_000, 'legend'], [1_999_999.99, 'tycoon'], [800_000, 'tycoon'], [799_999.99, 'elite'],
-    [300_000, 'elite'], [299_999.99, 'steady'], [140_000, 'steady'], [139_999.99, 'rookie'],
-    [.01, 'rookie'], [0, 'bust'], [-.01, 'bust'],
-  ])('终局 ¥%s 对应 %s', (net, ending) => expect(resolveEnding(net).id).toBe(ending))
+  it('种子可复现并能改变出身偏好的标的',()=>{
+    expect(drawActionCards(2,'coder',7)).toEqual(drawActionCards(2,'coder',7))
+    expect(drawActionCards(2,'coder',7).find(x=>x.kind==='catalyst')?.assetId).not.toBe(drawActionCards(2,'coder',8).find(x=>x.kind==='catalyst')?.assetId)
+    expect(drawActionCards(2,'heir',7).find(x=>x.kind==='catalyst')?.assetId).not.toBe(drawActionCards(2,'broker',7).find(x=>x.kind==='catalyst')?.assetId)
+  })
+  it('现金卡按 amount 准确入账并结束当前牌局',()=>{
+    const card:PokerActionCard={id:'cash-test',title:'测试奖金',tag:'稀有',desc:'入账 12345 元',kind:'cash',amount:12345}
+    const base=createV3Game(1,{playerName:'x',age:24,origin:'coder',avatar:'x'}), game={...base,actionCards:[card],hand:[c(2),c(4),c(8)]}
+    const done=act(game,{type:'TAKE_ACTION',index:0})
+    expect(done.cash).toBe(base.cash+12345);expect(done.actionCards).toEqual([]);expect(done.hand).toEqual([])
+  })
+  it('催化卡使用自身 assetId、数值与情报徽章',()=>{
+    const card:PokerActionCard={id:'catalyst-test',title:'铜价研报',tag:'独家',desc:'铜价催化 +9%',kind:'catalyst',assetId:'copper',amount:.09}
+    const base=createV3Game(2,{playerName:'x',age:24,origin:'host',avatar:'x'}), done=act({...base,actionCards:[card]},{type:'TAKE_ACTION',index:0})
+    expect(done.catalysts.at(-1)).toEqual({assetId:'copper',pct:.09});expect(done.intel[0]).toMatchObject({assetId:'copper',badge:'独家 · 看多'})
+  })
+  it('宏观卡揭示下一周期而不伪造固定标的情报',()=>{
+    const card:PokerActionCard={id:'macro-test',title:'周期',tag:'宏观',desc:'揭示周期',kind:'macro'}
+    const base=createV3Game(3,{playerName:'x',age:24,origin:'heir',avatar:'x'}), done=act({...base,actionCards:[card]},{type:'TAKE_ACTION',index:0})
+    const next=base.macroScript!.find(x=>x.startMonth>timelineDate(base.week).monthIndex)
+    expect(done.intel[0].text).toContain(next!.name);expect(done.intel[0].assetId).toBeUndefined()
+  })
+  it('交易和融资行动卡按字段启用折扣',()=>{
+    const base=createV3Game(4,{playerName:'x',age:24,origin:'coder',avatar:'x'})
+    const td:PokerActionCard={id:'td',title:'交易折扣',tag:'券',desc:'半佣',kind:'tradingDiscount',amount:.5}
+    const fd:PokerActionCard={id:'fd',title:'融资折扣',tag:'券',desc:'降息',kind:'financingDiscount',amount:.005}
+    expect(act({...base,actionCards:[td]},{type:'TAKE_ACTION',index:0}).tradingDiscount).toBe(.5)
+    expect(act({...base,actionCards:[fd]},{type:'TAKE_ACTION',index:0}).interestDiscount).toBe(.005)
+  })
 })
 
-describe('localStorage v2', () => {
-  it('读写盘中进度、融资、持仓、情报和设置，续局保持随机序列一致', () => {
-    const storage = memoryStorage()
-    expect(loadArchive(storage)).toEqual(emptyArchive())
-    let game = tick(buy(newGame(47), 'cn10y', 2))
-    game = run(game, { type: 'borrow', amount: 1000 })
-    game = visit(game, 'lin')
-    const archive = recordGame({ ...emptyArchive(), muted: true, tutorial: true }, game)
-    saveArchive(storage, archive)
-    expect(JSON.parse(storage.getItem(SAVE_KEY)!).version).toBe(2)
-    const loaded = loadArchive(storage)
-    expect(loaded).toEqual(archive)
-    expect(tick(loaded.game!)).toEqual(tick(game))
+describe('房产价格、贷款与角色减租',()=>{
+  it('按揭月结减少本金且贷款归零后不再扣月供',()=>{
+    const base=createV3Game(11,{playerName:'x',age:24,origin:'coder',avatar:'x'})
+    let game:Game={...base,cash:100000,properties:[{id:'SHP01',loan:1000,basis:1200000,value:1200000}]}
+    for(let i=0;i<4;i++)game=settle(game)
+    expect(game.properties![0].loan).toBe(0)
+    const cash=game.cash
+    for(let i=0;i<4;i++)game=settle(game)
+    expect(game.cash-cash).toBeGreaterThan(0)
+    expect(game.cash-cash).toBeGreaterThan(12000)
   })
-
-  it('自动归档终局和成就，重复保存不会重复记录同一局', () => {
-    const storage = memoryStorage()
-    const game = settle({ ...newGame(19), week: 40, cash: 2_000_000 })
-    const archive = recordGame(recordGame(emptyArchive(), game), game)
-    saveArchive(storage, archive)
-    expect(loadArchive(storage)).toEqual(archive)
-    expect(archive.history).toEqual([game.result])
-    expect(archive.medals).toEqual(expect.arrayContaining(['million', 'legend', 'debtfree']))
+  it('月结按宏观周期更新三档市价与持仓估值',()=>{
+    const base=createV3Game(12,{playerName:'x',age:24,origin:'heir',avatar:'x'})
+    const before=base.propertyPrices!
+    let game=base
+    for(let i=0;i<4;i++)game=settle(game)
+    expect(game.propertyPrices).not.toEqual(before)
+    expect(Object.keys(game.propertyPrices!)).toHaveLength(3)
+    expect(game.properties![0].value).toBe(game.propertyPrices!.SHP02)
   })
-
-  it('自动清理 v0.1 键，旧版误写到 v2、破损或受限存储时都能开新局', () => {
-    const storage = memoryStorage()
-    const oldKey = 'shanghaitan-1992-v1'
-    storage.setItem(oldKey, JSON.stringify({ version: 1, archive: { game: { day: 12 }, history: [], medals: [] } }))
-    expect(loadArchive(storage)).toEqual(emptyArchive())
-    expect(storage.getItem(oldKey)).toBeNull()
-    for (const badSave of ['{garbled', '{"version":1}', '{"version":2,"archive":{"game":{"day":12},"history":[],"medals":[]}}']) {
-      storage.setItem(SAVE_KEY, badSave)
-      expect(loadArchive(storage)).toEqual(emptyArchive())
+  it('码农、券商與男模持房均减免 4500 元基础支出',()=>{
+    for(const origin of ['coder','broker','host'] as const){
+      let game:Game=createV3Game(13,{playerName:'x',age:24,origin,avatar:'x'})
+      game={...game,properties:[{id:'SHP01',loan:0,basis:1200000,value:1200000}]}
+      for(let i=0;i<4;i++)game=settle(game)
+      const expected=origin==='coder'?4500:origin==='broker'?3500:5000
+      expect(game.monthlyReports![0].expenses).toBe(expected)
     }
-    const blocked = { getItem() { throw new Error('denied') }, setItem() { throw new Error('quota') } }
-    expect(loadArchive(blocked)).toEqual(emptyArchive())
-    expect(() => saveArchive(blocked, emptyArchive())).not.toThrow()
-    saveArchive(storage, recordGame(emptyArchive(), newGame(6)))
-    expect(loadArchive(storage).game).toEqual(newGame(6))
+  })
+})
+
+describe('v3 存档迁移',()=>{
+  it('使用新 key 并清理 v1/v2 存档',()=>{
+    const map=new Map<string,string>([['shanghaitan-2008-v2','old'],['shanghaitan-1992-v1','old']])
+    const storage:StoragePort={getItem:k=>map.get(k)??null,setItem:(k,v)=>{map.set(k,v)},removeItem:k=>{map.delete(k)}}
+    const archive=emptyArchive();saveArchive(storage,archive)
+    expect(SAVE_KEY).toBe('shanghaitan-pixel-v3');expect(loadArchive(storage)).toEqual(archive)
+    expect(map.has('shanghaitan-2008-v2')).toBe(false);expect(map.has('shanghaitan-1992-v1')).toBe(false)
   })
 })

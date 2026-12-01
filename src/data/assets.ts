@@ -6,6 +6,7 @@ export const categories = [
   { id: 'bonds', label: '国债', feed: '国债', units: 10, lot: '份', unit: '张', rate: .0002, minimum: 1, color: '#6db4a2' },
   { id: 'commodities', label: '大宗/币', feed: '大宗/币', units: 1, lot: '份', unit: '份', rate: .0012, minimum: 1, color: '#c58465' },
   { id: 'collectibles', label: '藏品', feed: '藏品', units: 1, lot: '件', unit: '件', rate: .012, minimum: 10, color: '#b29bc8' },
+  { id: 'property', label: '房产', feed: '房产', units: 1, lot: '套', unit: '套', rate: 0, minimum: 0, color: '#d6a85a' },
 ] as const
 export const categoryById = Object.fromEntries(categories.map(category => [category.id, category])) as
   Record<AssetCategory, typeof categories[number]>
@@ -39,9 +40,9 @@ export const assets: readonly Definition[] = [
   { id: 'copper', code: 'CU8888', name: '沪铜主力（铜）', category: 'commodities', initial: 380, profile: '工业金属 · 基建与制造', drift: [.099, -.029, .026, .056], volatility: .091, beta: 1.18 },
   { id: 'oil', code: 'OIL888', name: '国际原油（石油）', category: 'commodities', initial: 420, profile: '全球能源 · OPEC 与地缘', drift: [.056, -.062, -.044, .048], volatility: .172, beta: 1.28 },
   { id: 'crypto', code: 'BTCX', name: '比特链（数字币）', category: 'commodities', initial: 85, profile: '数字资产 · 流动性高波动', drift: [.004, .107, .146, .104], volatility: .226, beta: 1.68 },
-  { id: 'painting', code: 'ART01', name: '海派名家字画', category: 'collectibles', initial: 6800, profile: '朵云轩 · 海派水墨', drift: [.021, .031, .038, .046], volatility: .029, beta: .45 },
-  { id: 'porcelain', code: 'ART02', name: '清代官窑青花', category: 'collectibles', initial: 15500, profile: '静安鉴藏 · 官窑稀缺', drift: [.014, .029, .035, .039], volatility: .021, beta: .35 },
-  { id: 'watch', code: 'ART03', name: '瑞士限量名表', category: 'collectibles', initial: 9200, profile: '外滩源藏家 · 限量溢价', drift: [.007, .025, .052, .028], volatility: .039, beta: .65 },
-  { id: 'liquor', code: 'ART04', name: '陈年稀缺佳酿', category: 'collectibles', initial: 4200, profile: '沪上老酒 · 年份与消费', drift: [.026, -.009, .063, .032], volatility: .033, beta: .55 },
+  { id: 'painting', code: 'ART01', name: '海派名家字画', category: 'collectibles', initial: 38000, profile: '朵云轩 · 海派水墨', drift: [.021, .031, .038, .046], volatility: .029, beta: .45 },
+  { id: 'porcelain', code: 'ART02', name: '清代官窑青花', category: 'collectibles', initial: 260000, profile: '静安鉴藏 · 官窑稀缺', drift: [.014, .029, .035, .039], volatility: .021, beta: .35 },
+  { id: 'watch', code: 'ART03', name: '瑞士限量名表', category: 'collectibles', initial: 85000, profile: '外滩源藏家 · 限量溢价', drift: [.007, .025, .052, .028], volatility: .039, beta: .65 },
+  { id: 'liquor', code: 'ART04', name: '陈年稀缺佳酿', category: 'collectibles', initial: 22000, profile: '沪上老酒 · 年份与消费', drift: [.026, -.009, .063, .032], volatility: .033, beta: .55 },
 ]
 export const assetById = Object.fromEntries(assets.map(asset => [asset.id, asset])) as Record<AssetId, Definition>

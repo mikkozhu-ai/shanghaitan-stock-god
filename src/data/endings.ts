@@ -14,8 +14,8 @@ export const achievements: readonly { id: AchievementId; title: string; detail: 
   { id: 'coupons', title: '国债收息达人', detail: '累计取得 ¥500 国债票息' },
   { id: 'crypto', title: '数字币弄潮儿', detail: '一笔比特链卖出净赚 ¥5,000' },
   { id: 'collector', title: '藏品大藏家', detail: '同时持有四种藏品' },
-  { id: 'debtfree', title: '零杠杆赢家', detail: '全程无融资且以 ¥140,000 或以上收官' },
-  { id: 'social', title: '浦江人脉王', detail: '四位联系人好感均达到 Lv.5' },
+  { id: 'debtfree', title: '零杠杆赢家', detail: '全程无融资且跑赢初始身价收官' },
+  { id: 'social', title: '牌局老手', detail: '通过扎金花牌局累计收获 5 条情报或行动' },
   { id: 'million', title: '百万俱乐部', detail: '净资产达到 ¥1,000,000' },
   { id: 'legend', title: '陆家嘴股神', detail: '取得股神称号' },
 ]
