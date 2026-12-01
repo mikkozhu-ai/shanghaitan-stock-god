@@ -1,54 +1,70 @@
+﻿
 import { useState } from 'react'
-import { stocks } from '../data/stocks'
-import { lotteryOdds, lotteryOpen, SUBSCRIPTION_DAYS, TICKET_LIMIT, TICKET_PRICE } from '../engine/gameReducer'
-import { borrowingLimit, interestRate, marketValue } from '../engine/trading'
-import type { Game, StockId } from '../types/game'
-import { Field, Icon, Modal, money, signed, tone, type Dispatch } from './ui'
+import { assets, categories } from '../data/assets'
+import { borrowingLimit, equity, holdingValue, interestRate, marketValue, ruleFor } from '../engine/trading'
+import type { AssetId, Game } from '../types/game'
+import { SparklineSvg } from './SparklineSvg'
+import { Field, money, signed, tone, type Dispatch } from './ui'
 
-export function PortfolioTab({ game, dispatch, onTrade }: { game: Game; dispatch: Dispatch; onTrade: (id: StockId) => void }) {
+export function PortfolioTab({ game, dispatch }: { game: Game; dispatch: Dispatch }) {
   const [amount, setAmount] = useState('')
-  const [tickets, setTickets] = useState('1')
-  const [confirm, setConfirm] = useState(false)
-  const [mode, setMode] = useState<'borrow' | 'repay'>('borrow')
-  const max = mode === 'borrow' ? borrowingLimit(game) : Math.min(game.cash, game.debt)
-  const held = stocks.filter(stock => game.positions[stock.id])
-  const open = lotteryOpen(game.day)
-  const remaining = TICKET_LIMIT - game.tickets
-  const next = SUBSCRIPTION_DAYS.find(day => day > game.day)
-  const number = Number(amount)
-  const ticketCount = Number(tickets)
-  return <>
-    <div className="section-title"><div><h1>持仓与资产</h1><small>西康路交割账簿</small></div></div>
-    <div className="panel overview"><div><small>持仓市值</small><strong>{money(marketValue(game))}</strong></div><div><small>已实现盈亏</small><strong className={tone(game.realized)}>{signed(game.realized)}</strong></div></div>
-    {held.length ? <>
-      <div className="panel holdings">
-        {held.map(stock => {
-          const position = game.positions[stock.id]!
-          const price = game.stocks[stock.id].price
-          const pnl = position.shares * price - position.basis
-          return <button className="holding" key={stock.id} onClick={() => onTrade(stock.id)}>
-            <span><b>{stock.name}</b><small>{position.shares} 股 · 成本 {money(position.basis / position.shares)}</small></span>
-            <span><b className={tone(pnl)}>{signed(pnl)}</b><small>现价 {money(price)}</small></span><Icon name="right" size={14} />
-          </button>
-        })}
+  const [side, setSide] = useState<'borrow' | 'repay'>('borrow')
+  const holdings = assets.filter(asset => game.positions[asset.id])
+  const gross = game.cash + marketValue(game)
+  const weights = [{ id: 'cash', label: '现金', color: '#777c6b', value: game.cash }, ...categories.map(category => ({
+    ...category, value: assets.reduce((sum, asset) => sum + (asset.category === category.id ? holdingValue(game, asset.id) : 0), 0),
+  }))]
+  const limit = side === 'borrow' ? borrowingLimit(game) : Math.min(game.cash, game.debt)
+  const order = Number(amount)
+  const net = equity(game)
+
+  function sell(id: AssetId) {
+    const holding = game.positions[id]
+    if (holding) dispatch({ type: 'trade', assetId: id, side: 'sell', lots: holding.units / ruleFor(id).units })
+  }
+
+  return <section aria-labelledby="portfolio-title">
+    <header className="page-heading"><div><h2 id="portfolio-title">持仓总览</h2><p>资产配置与净值</p></div><span className="page-count">{holdings.length} 个标的</span></header>
+    <div className="panel allocation">
+      <div className="panel-heading"><h3>总资产结构</h3><b>{money(gross)}</b></div>
+      <div className="allocation-bar" aria-hidden="true">{weights.filter(item => item.value > 0).map(item =>
+        <span key={item.id} style={{ flexGrow: item.value, background: item.color }} />)}</div>
+      <dl className="allocation-legend">{weights.map(item => <div key={item.id}>
+        <dt><i style={{ background: item.color }} />{item.label}</dt><dd>{(gross ? item.value / gross * 100 : 0).toFixed(1)}%</dd>
+      </div>)}</dl>
+      <div className="coupon-line"><span>累计国债票息</span><b className="up">{money(game.coupons)}</b></div>
+    </div>
+    <div className="panel equity-panel">
+      <div className="panel-heading"><h3>周度净资产</h3><b>{money(net)}</b></div>
+      <SparklineSvg detailed data={game.equityHistory} color={`var(--${tone(net - game.equityHistory[0])})`} label="周度净资产走势"
+        range={['开局', `第 ${game.reports.length} 周`]} />
+    </div>
+    <h3 className="section-title">持仓明细</h3>
+    {holdings.length === 0 && <p className="empty">当前没有持仓。</p>}
+    <div className="hold-list">{holdings.map(asset => {
+      const held = game.positions[asset.id]!
+      const value = holdingValue(game, asset.id)
+      const gain = value - held.basis
+      return <article className="panel hold-row" key={asset.id}>
+        <div><strong>{asset.name}</strong><small>{held.units} {ruleFor(asset.id).unit} · 成本 {money(held.basis / held.units)}</small></div>
+        <div><b>{money(value)}</b><small className={tone(gain)}>{signed(gain)}</small></div>
+        <button className="outline compact" onClick={() => sell(asset.id)} aria-label={`平仓 ${asset.name}`}>平仓</button>
+      </article>
+    })}</div>
+    <section className="panel financing">
+      <div className="panel-heading"><h3>陆家嘴融资配资</h3><b>周息 {(interestRate(game) * 100).toFixed(1)}%</b></div>
+      <div className="loan-balances"><span>待还 <b>{money(game.debt)}</b></span><span>可借 <b>{money(borrowingLimit(game))}</b></span></div>
+      <div className="category-tabs trade-side" role="group" aria-label="融资操作">
+        <button aria-pressed={side === 'borrow'} onClick={() => setSide('borrow')}>借入</button>
+        <button aria-pressed={side === 'repay'} onClick={() => setSide('repay')}>归还</button>
       </div>
-      <button className="outline full compact" onClick={() => setConfirm(true)}>一键清仓</button>
-    </> : <p className="empty">账上还没有股票。去行情页挑一只，10 股就能开张。</p>}
-    <section className="panel feature">
-      <div className="feature-title"><Icon name="ticket" /><h2>股票认购证专柜</h2><span className="badge">{open ? '今日开放' : '柜台休息'}</span></div>
-      {open ? <>
-        <p>每张 ¥300 · 已买 {game.tickets}/10 张 · 中签率 {Math.round(lotteryOdds(game) * 100)}%</p>
-        <div className="inline-form"><Field label="申购张数" value={tickets} onChange={setTickets} max={remaining} /><button className="gold" disabled={!Number.isInteger(ticketCount) || ticketCount <= 0 || ticketCount > remaining || ticketCount * TICKET_PRICE > game.cash} onClick={() => { dispatch({type:'subscribe', amount:ticketCount}); setTickets('1') }}>买认购证</button></div>
-        <small>次日自动摇号，每张中签兑付 ¥1,200–¥2,200。</small>
-      </> : <p>{next ? `第 ${next} 日开柜 · 每张 ¥300` : '本局四期认购均已结束。'}</p>}
+      <div className="financing-order">
+        <Field label="金额（元）" value={amount} onChange={setAmount} max={limit} currency />
+        <button className="outline compact" disabled={!limit} onClick={() => setAmount(String(limit))}>全额</button>
+        <button className="gold compact" disabled={!Number.isFinite(order) || order < .01 || order > limit} onClick={() => {
+          dispatch({ type: side, amount: order }); setAmount('')
+        }}>确认{side === 'borrow' ? '借入' : '归还'}</button>
+      </div>
     </section>
-    <section className="panel feature">
-      <div className="feature-title"><Icon name="case" /><h2>场外配资钱庄</h2><span className="badge">日息 {(interestRate(game) * 100).toFixed(1)}%</span></div>
-      <p>尚可借入 {money(borrowingLimit(game))} · 未还 {money(game.debt)}</p>
-      <div className="segmented"><button aria-pressed={mode === 'borrow'} onClick={() => {setMode('borrow'); setAmount('')}}>借入</button><button aria-pressed={mode === 'repay'} onClick={() => {setMode('repay'); setAmount('')}}>归还</button></div>
-      <div className="inline-form"><Field label="金额（元）" value={amount} onChange={setAmount} max={max} currency /><button className="outline" disabled={!max} onClick={() => setAmount(String(max))}>最大</button><button className="gold" disabled={number <= 0 || number > max || !Number.isFinite(number) || Math.round(number * 100) / 100 !== number} onClick={() => {dispatch({type: mode, amount:number}); setAmount('')}}>{mode === 'borrow' ? '确认借入' : '确认归还'}</button></div>
-      <small>收盘计息。净资产低于或等于负债的 25% 时预警，归零强平。</small>
-    </section>
-    {confirm && <Modal title="确认清仓" onClose={() => setConfirm(false)}><h2>卖出全部股票？</h2><p>按当前报价卖出各只股票，分别扣除手续费。</p><button className="gold full" onClick={() => {dispatch({type:'liquidate'}); setConfirm(false)}}>确认清仓</button></Modal>}
-  </>
+  </section>
 }

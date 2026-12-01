@@ -1,49 +1,55 @@
-import type { StockId } from '../types/game'
-type Choice = { label: string; result: string; cash?: number; reputation?: number; catalyst?: [StockId, number]; loan?: boolean }
-type Story = { id: string; title: string; text: string; choices: Choice[] }
+﻿
+import type { Catalyst } from '../types/game'
 
-export const events: Story[] = [
-  { id: 'raid', title: '大户室的砸盘单', text: '几笔外资卖单占满了报价屏。红马甲说，有人正凑钱接电子龙头的抛单。', choices: [
-    { label: '出 ¥400 加入接盘团 · 电子股可能反弹', cash: -400, catalyst: ['600601', .08], reputation: 1, result: '接盘团拿到了筹码，申华真空的买盘已经排进次日委托。' },
-    { label: '把现金留在手上', result: '你在场边看完了抛单，钱包原封未动。' }] },
-  { id: 'envelope', title: '黄河路的牛皮信封', text: '玻璃门外有人挥着信封，保证里面有洋行收购的底稿。', choices: [
-    { label: '花 ¥500 拆信 · 可能踩中陷阱', cash: -500, catalyst: ['600605', -.09], result: '信封里是旧合同。真正的买家已经撤走，外滩洋行面临抛压。' },
-    { label: '拒绝并提醒邻座', reputation: 1, result: '信封没卖出去，大户室多了一个肯跟你打招呼的人。' }] },
-  { id: 'factory', title: '弄堂厂友来借钱', text: '老友揣着外贸单上门，纱厂凑不齐下批料钱，船期就在眼前。', choices: [
-    { label: '借出 ¥1,500 · 五天后收 ¥2,800（可跨至第 30 日）', cash: -1500, loan: true, reputation: 2, result: '纱厂收到款。第五天结账，离收官不足五天时于第 30 日结清。' },
-    { label: '帮忙介绍买家', reputation: 1, result: '你把熟识的外贸行号码抄给了他。' }] },
-  { id: 'queue', title: '营业部排队风波', text: '柜台的电脑死机了，有人拿着七张委托单闹着插队。', choices: [
-    { label: '帮红马甲登记号码 · 声望 +2', reputation: 2, result: '大厅恢复秩序，几个散户专程来道谢。' },
-    { label: '替大户跑腿 · 赚 ¥250', cash: 250, result: '大户付了跑腿费，登记照常排到了下午。' }] },
-  { id: 'pudong', title: '江东开工发布会', text: '一张折过四道的请柬送到柜台，媒体明早会去工地。', choices: [
-    { label: '赞助记者 ¥350 · 基建利好', cash: -350, catalyst: ['600603', .09], result: '工程开工照片赶上了明早头版，基建大单也有消息了。' },
-    { label: '留在厅里等公告', result: '你把请柬夹进了账本。' }] },
-  { id: 'banquet', title: '至真园最后一道菜', text: '席间有人提议众筹买断金店的节庆货，桌上的杯子还没放下。', choices: [
-    { label: '随份子 ¥800 · 金店得到订单', cash: -800, reputation: 2, catalyst: ['600602', .10], result: '老字号接到整批节礼订单，昨夜的货柜要补货了。' },
-    { label: '敬杯茶就散席', result: '你从包厢出来，刚好赶上末班车。' }] },
-  { id: 'rumor', title: 'BP 机里的假消息', text: '电报码传遍了半条街，说申江制药的订单已经泡汤。', choices: [
-    { label: '替药厂登 ¥120 辟谣 · 医药利好', cash: -120, reputation: 2, catalyst: ['600606', .08], result: '药厂拿到了新订单，明早的更正同时刊出。' },
-    { label: '看看传闻能走多远 · 医药承压', catalyst: ['600606', -.06], result: '营业部出现几笔吓出来的卖单。' }] },
-  { id: 'takeover', title: '外滩洋行举牌', text: '两家持股机构同时举牌，收购战的茶会正缺一个证人。', choices: [
-    { label: '替买方作证 · 赚 ¥300，洋行利好', cash: 300, catalyst: ['600605', .10], result: '文件完成见证，次日收购方继续扫货。' },
-    { label: '把会议记录交给记者 · 声望 +2', reputation: 2, result: '报社拿到了双方的真实持仓，当晚排版付印。' }] },
-  { id: 'dock', title: '十六铺抢船期', text: '码头突然少了一个泊位，纱厂的货还淋在雨里。', choices: [
-    { label: '付 ¥260 加派货车 · 纺织利好', cash: -260, reputation: 1, catalyst: ['600604', .08], result: '样衣赶上装船，外商追加了一批订单。' },
-    { label: '暂停装货 · 纺织承压', catalyst: ['600604', -.05], result: '订单的违约条款开始生效。' }] },
-  { id: 'gold', title: '豫园柜台的预订单', text: '庙会人多，金店柜台缺零钱，有人提着一个布袋来找你换。', choices: [
-    { label: '帮忙换零钱 · 赚 ¥180', cash: 180, catalyst: ['600602', .05], result: '柜台很快恢复收款，布袋里留了你应得的辛苦钱。' },
-    { label: '帮忙联络隔壁钱庄 · 声望 +1', reputation: 1, result: '隔壁送来零钱，伙计记下了你的名字。' }] },
-  { id: 'radio', title: '收音机厂停电', text: '一条电缆烧了，真空器件车间三排灯同时熄灭。', choices: [
-    { label: '出 ¥380 接临时电源 · 电子利好', cash: -380, catalyst: ['600601', .07], reputation: 1, result: '夜班复产，早晨按时出货。' },
-    { label: '等供电局修缆 · 电子承压', catalyst: ['600601', -.08], result: '订单没能赶上验收，买方要追加一轮谈判。' }] },
-  { id: 'pager', title: '遗落在茶楼的 BP 机', text: '一只贴着大户室号牌的 BP 机落在桌上，还闪着未读信号。', choices: [
-    { label: '送还失主 · 声望 +2', reputation: 2, result: '失主把木头椅子让给了你，以后这里有你的座。' },
-    { label: '交茶楼柜台 · 领 ¥160 酬谢', cash: 160, result: '伙计拿出失主寄存的酬谢。' }] },
-  { id: 'bridge', title: '渡口边的地块图', text: '测绘员把蓝晒图铺在桌上，两条路的交叉点还留着铅笔灰。', choices: [
-    { label: '花 ¥450 加印新图 · 基建利好', cash: -450, catalyst: ['600603', .10], result: '新图公示后，施工队当天就接到进场通知。' },
-    { label: '把消息压到下周 · 基建承压', catalyst: ['600603', -.06], result: '旧图下的几项工程延后复核。' }] },
-  { id: 'clinic', title: '药厂夜班的欠条', text: '医院在等一批常用药，车间里却少了一套灭菌零件。', choices: [
-    { label: '垫 ¥320 运送零件 · 医药利好', cash: -320, reputation: 2, catalyst: ['600606', .09], result: '药厂按时交卷，医院同意续约。' },
-    { label: '等厂里自己调货', result: '急件走了另一条线路，你收起了手上的欠条。' }] },
+type Choice = { label: string; detail: string; cash?: number; reputation?: number; catalyst?: Catalyst }
+type Story = { id: string; place: string; title: string; body: string; choices: readonly [Choice, Choice]; availableFrom: number }
+
+function story(id: string, place: string, title: string, body: string, choice: Choice, pass: Choice, availableFrom = 1): Story {
+  return { id, place, title, body, choices: [choice, pass], availableFrom }
+}
+
+export const events = [
+  story('tower', '陆家嘴 · 环球金融中心', '一整层楼的授信案', '一家外贸商想拿新签租约做授信担保。银行项目组约你去看现金流底稿，名额只剩一个。',
+    { label: '出资复核租约', cash: -500, reputation: 2, catalyst: { assetId: 'zhaoshang', pct: .055 }, detail: '项目组拿到了续租数据，零售银行研究席上调了信用预期。' },
+    { label: '只看公开披露', detail: '你留下银行的公开授信记录，等下一季财报再做判断。' }),
+  story('bund', '黄浦 · 外滩源', '保单上的旧藏', '一批信札将从外滩源的老楼运走，持有人愿意付费，请人核对保单和随附的旧藏目录。',
+    { label: '协助清点目录', cash: 320, reputation: 1, catalyst: { assetId: 'painting', pct: .029 }, detail: '你补齐了藏品来源记录，同行开始重新评估这一批海派作品。' },
+    { label: '转介给档案修复师', reputation: 1, detail: '修复师接手了这批信札，藏家记下了你的人情。' }),
+  story('port', '浦东 · 洋山深水港', '仓单里的铜价', '一位贸易商拿着两份数量相同的铜仓单，交割日期却差了一周。他希望你一起核对库区。',
+    { label: '委托实地验仓', cash: -360, reputation: 2, catalyst: { assetId: 'copper', pct: .065 }, detail: '实地数据确认可交割库存偏低，铜合约买盘变厚。' },
+    { label: '把疑点交给风控', detail: '风控暂缓授信，你保留了资金和仓单复印件。' }),
+  story('freezone', '浦东 · 上海自贸区', '外高桥的第一笔结算', '外高桥服务商准备测试跨境结算流程，缺一位能整理企业账期数据的同行。',
+    { label: '协助测试账期模型', cash: 450, reputation: 1, catalyst: { assetId: 'zhaoshang', pct: .037 }, detail: '测试通过，银行研究席重新估算了跨境结算需求。' },
+    { label: '旁听结算说明会', reputation: 1, detail: '你拿到了通用流程，准备留作下一笔交易的研究笔记。' }, 16),
+  story('lab', '浦东 · 张江科学城', '电芯实验室的夜班', '一批试产电芯刚跑完高温测试。实验室可以开放原始曲线，需要共同分担第三方复测费用。',
+    { label: '参加第三方复测', cash: -680, reputation: 2, catalyst: { assetId: 'ningneng', pct: .09 }, detail: '复测结果让订单兑现的预期升温，新能源席位提高了估值。' },
+    { label: '等待量产公告', detail: '你把工艺风险留在观察名单上，等量产良率再进场。' }, 21),
+  story('clinic', '浦东 · 医疗器械园', '三家医院的试用表', '工程师需要有人归纳三家医院试用同一台设备的反馈，报告会进入年底采购评审。',
+    { label: '参加反馈评审', cash: 380, reputation: 2, catalyst: { assetId: 'yixie', pct: .045 }, detail: '维护成本数据得到验证，设备商进入新一轮采购名单。' },
+    { label: '留下采购渠道名录', detail: '你记下了三家供应商，保留了等待正式招标的余地。' }),
+  story('xujiahui', '徐家汇 · 数码商圈', '发布日前的柜台', '零售商希望找人核对门店预订单，区分付过定金的客户和只留了电话号码的客户。',
+    { label: '买一份门店样本', cash: -280, reputation: 1, catalyst: { assetId: 'qingguo', pct: .06 }, detail: '有效预订超出渠道预期，海外研究席提高了销量预测。' },
+    { label: '等渠道周报', detail: '你以已出货的数据作为下一次入场的依据。' }),
+  story('auction', '静安 · 朵云轩拍卖会', '青花瓶底的旧标签', '预展上有件青花瓶的箱签与旧目录不符。拍卖行招募旁证，愿意支付档案核对报酬。',
+    { label: '参与核验并留档', cash: 520, reputation: 2, catalyst: { assetId: 'porcelain', pct: -.085 }, detail: '旧目录证实部分报价依据有误，场内主动下修估值。' },
+    { label: '撤下自己的竞价计划', detail: '你把品相和出处留到下次预展再核对。' }),
+  story('watch', '静安 · 嘉里中心', '限量表的寄售争议', '柜台有只限量表等待寄售，买卖双方对保卡和原装零件各执一词。店主邀你共同见证核验。',
+    { label: '共同委托检测', cash: -420, reputation: 2, catalyst: { assetId: 'watch', pct: .07 }, detail: '原装件和连续保养记录得到确认，限量表报价走高。' },
+    { label: '暂缓寄售议价', detail: '你保留出入库记录，等下一笔公开成交。' }),
+  story('cellar', '长乐路 · 私人酒窖', '十年前的出厂单', '老酒藏家找到一批封存多年的佳酿，需要核对出厂单与窖藏温湿度记录。',
+    { label: '付费核对批次', cash: -300, reputation: 2, catalyst: { assetId: 'liquor', pct: .08 }, detail: '批次和保存条件有据可查，藏家恢复了对这批年份酒的竞价。' },
+    { label: '等整批公开上拍', detail: '你把年份加入收藏清单，准备以公开成交为参照。' }),
+  story('rates', '陆家嘴 · 银行间交易室', '久期与隔夜资金', '长端利率波动，固定收益交易员邀你整理机构询价，辨别来自保费的真买盘。',
+    { label: '接受报价整理委托', cash: 260, reputation: 1, catalyst: { assetId: 'cn10y', pct: .004 }, detail: '买盘证实来自长期配置资金，十年国债报价稳住。' },
+    { label: '维持现金头寸', detail: '你把隔夜资金留作缓冲，等待长端利率趋稳。' }),
+  story('freight', '浦东 · 临港新片区', '油轮的替代航线', '原油船期延误，一位临港同行带来替代靠泊方案，请你帮忙核查额外运费。',
+    { label: '订购运价数据', cash: -370, reputation: 2, catalyst: { assetId: 'oil', pct: .082 }, detail: '替代航线的费用超预期，市场开始上调短期到岸油价。' },
+    { label: '关注港口公开到货', detail: '你记录了到港窗口，等待最新库存周报。' }, 28),
+  story('compute', '浦东 · 张江科学城', '机房的长期订单', '算力服务商准备签长单，想找外部同行复核机柜功耗与算力交付成本。',
+    { label: '参与容量测算', cash: 440, reputation: 2, catalyst: { assetId: 'yingsuan', pct: .09 }, detail: '预算覆盖了扩容，海外算力席提高了下一季加速卡需求预测。' },
+    { label: '坚持只看已交付数据', detail: '你把供应商承诺记下，等交付量公布再更新估值。' }, 35),
+  story('liquidity', '外滩源 · 跨境资管会', '避险资金去向', '利率预期摇摆，跨境资管团队希望有人把金库询价与基金份额变化放在同一张表上。',
+    { label: '接受对账委托', cash: 300, reputation: 1, catalyst: { assetId: 'gold', pct: .054 }, detail: '两路数据确认了避险买盘，沪金报价走高。' },
+    { label: '保留两份独立记录', detail: '你将未核实的差异留到下一期对账。' }),
 ]
-export const eventById = Object.fromEntries(events.map(event => [event.id, event]))
+export const eventById = new Map(events.map(event => [event.id, event]))

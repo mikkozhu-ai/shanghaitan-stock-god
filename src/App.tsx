@@ -1,27 +1,26 @@
-import { useEffect, useRef, useState } from 'react'
-import { play } from './audio/sfx'
+﻿
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { play, unlockAudio } from './audio/sfx'
 import { EndingScreen } from './components/EndingScreen'
-import { EventModal, LotteryModal } from './components/EventModal'
-import { HuangheTab } from './components/HuangheTab'
-import { MarketTab } from './components/MarketTab'
-import { NewspaperModal } from './components/NewspaperModal'
-import { OnboardingModal } from './components/OnboardingModal'
+import { EventModal } from './components/EventModal'
+import { MarketTab, type RegionFilter } from './components/MarketTab'
+import { NewsTab, type NewsFilter } from './components/NewsTab'
 import { PortfolioTab } from './components/PortfolioTab'
 import { ProfileTab } from './components/ProfileTab'
 import { StartScreen } from './components/StartScreen'
 import { ToastLayer } from './components/ToastLayer'
 import { TopHud } from './components/TopHud'
 import { TradeSheet } from './components/TradeSheet'
-import { Icon, Modal } from './components/ui'
+import { Icon, Modal, signed, tone } from './components/ui'
 import { newGame, reduceGame } from './engine/gameReducer'
 import { loadArchive, recordGame, saveArchive, type Archive } from './engine/storage'
-import type { Action, StockId } from './types/game'
+import type { Action, AssetCategory, AssetId, WeeklyReport } from './types/game'
 
 const tabs = [
-  { id:'market', title:'行情', icon:'market' },
-  { id:'portfolio', title:'持仓', icon:'case' },
-  { id:'huanghe', title:'黄河路', icon:'street' },
-  { id:'profile', title:'档案', icon:'archive' },
+  { id: 'market', title: '交易', icon: 'market' },
+  { id: 'news', title: '快讯', icon: 'paper' },
+  { id: 'portfolio', title: '持仓', icon: 'case' },
+  { id: 'profile', title: '浦江圈', icon: 'street' },
 ] as const
 type Tab = typeof tabs[number]['id']
 
@@ -34,105 +33,152 @@ export default function App() {
   const live = useRef(archive)
   const [screen, setScreen] = useState<'start' | 'play' | 'archive'>('start')
   const [tab, setTab] = useState<Tab>('market')
-  const [sheet, setSheet] = useState<StockId | null>(null)
-  const [paper, setPaper] = useState(false)
+  const [category, setCategory] = useState<AssetCategory>('stocks')
+  const [region, setRegion] = useState<RegionFilter>('all')
+  const [filter, setFilter] = useState<NewsFilter>('all')
+  const [sheet, setSheet] = useState<AssetId | null>(null)
+  const [playing, setPlaying] = useState(true)
+  const [speed, setSpeed] = useState<1 | 2>(1)
   const [help, setHelp] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [manualCopy, setManualCopy] = useState('')
   const [toast, setToast] = useState('')
+  const [report, setReport] = useState<WeeklyReport | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const reportTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const main = useRef<HTMLElement>(null)
   const game = archive.game
+  const running = Boolean(screen === 'play' && game && !game.result && playing && !game.event && !sheet && !help && !confirm)
 
-  function update(next: Archive) {
+  const update = useCallback((next: Archive) => {
     live.current = next
     setArchive(next)
     saveArchive(getStorage(), next)
-  }
+  }, [])
 
-  function notify(text: string) {
+  const notify = useCallback((message: string) => {
     clearTimeout(toastTimer.current)
-    setToast(text)
+    setToast(message)
     toastTimer.current = setTimeout(() => setToast(''), 3200)
-  }
+  }, [])
 
-  useEffect(() => () => clearTimeout(toastTimer.current), [])
-  useEffect(() => { if (main.current) main.current.scrollTop = 0 }, [screen, tab, game?.day])
-
-  function dispatch(action: Action) {
+  const dispatch = useCallback((action: Action) => {
     const original = live.current.game
     if (!original) return
     const outcome = reduceGame(original, action)
     if (outcome.game !== original) update(recordGame(live.current, outcome.game))
+    if (outcome.game.reports.length > original.reports.length) {
+      clearTimeout(reportTimer.current)
+      setReport(outcome.game.reports[0])
+      reportTimer.current = setTimeout(() => setReport(null), 3000)
+    }
     if (outcome.message) notify(outcome.message)
-    if (action.type === 'advance' && outcome.game !== original && outcome.sound === 'win') void play('bell', live.current.muted)
     if (outcome.sound) void play(outcome.sound, live.current.muted)
-  }
+  }, [notify, update])
 
-  function start() {
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0]
-    update(recordGame(live.current, newGame(seed, `1992-${Date.now()}-${seed}`)))
-    setConfirm(false); setTab('market'); setScreen('play'); setSheet(null); setPaper(false)
-    setHelp(!live.current.tutorial)
+  useEffect(() => {
+    if (!running) return
+    const timer = setTimeout(() => dispatch({ type: 'TICK_LIVE' }), 2800 / speed)
+    return () => clearTimeout(timer)
+  }, [dispatch, running, speed, game?.week, game?.dayOfWeek])
+
+  useEffect(() => () => {
+    clearTimeout(toastTimer.current)
+    clearTimeout(reportTimer.current)
+  }, [])
+
+  useEffect(() => { if (main.current) main.current.scrollTop = 0 }, [screen, tab, category, region, filter])
+
+  function clearNotices() {
+    clearTimeout(toastTimer.current)
+    clearTimeout(reportTimer.current)
     setToast('')
+    setReport(null)
   }
 
-  function continueGame() {
+  function begin(fromSave: boolean) {
+    if (!live.current.muted) void unlockAudio()
+    if (!fromSave) {
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+      update(recordGame(live.current, newGame(seed, `2008-${Date.now()}-${seed}`)))
+    }
+    clearNotices()
+    setConfirm(false)
+    setSheet(null)
     setTab('market')
+    setCategory('stocks')
+    setRegion('all')
+    setFilter('all')
+    setSpeed(1)
+    setPlaying(true)
+    setHelp(!live.current.tutorial && !live.current.game?.result && !live.current.game?.event)
     setScreen('play')
-    setHelp(Boolean(game && !game.result && !archive.tutorial && game.day === 1))
   }
 
   function closeHelp() {
+    update({ ...live.current, tutorial: true })
     setHelp(false)
-    if (!live.current.tutorial) update({ ...live.current, tutorial: true })
   }
 
-  function openPaper() {
-    dispatch({ type:'read' })
-    setPaper(true)
-    void play('paper', live.current.muted)
+  function home() {
+    clearNotices()
+    setScreen('start')
   }
 
-  async function copy(text: string) {
+  async function copy(message: string) {
     try {
-      await navigator.clipboard.writeText(text)
+      await navigator.clipboard.writeText(message)
       notify('战绩已复制')
     } catch {
-      setManualCopy(text)
+      setManualCopy(message)
     }
   }
 
+  const banner = report && <aside key={report.week} className={`week-banner ${game?.result ? 'final-banner' : ''}`} role="status">
+    <span>第 {report.week} 周 · 周五收盘</span><b className={tone(report.change)}>{signed(report.change)}</b>
+    {report.coupons > 0 && <small>国债派息 {signed(report.coupons)}</small>}
+  </aside>
+
   return <div className="desk">
-    <div className="desk-rule" aria-hidden="true" />
-    <div className="desk-plaque desk-left" aria-hidden="true"><div>滬</div><span>上海证券营业部</span><i /></div>
-    <div className="desk-plaque desk-right" aria-hidden="true"><div>市</div><span>西康路 · 黄河路</span><i /></div>
     <div className="terminal">
-      {screen === 'start' && <StartScreen game={game} onContinue={continueGame} onStart={() => game && !game.result ? setConfirm(true) : start()} onArchive={() => setScreen('archive')} />}
-      {screen === 'archive' && <main ref={main} className="main archive-main"><ProfileTab archive={archive} onHome={() => setScreen('start')} /></main>}
+      {screen === 'start' && <StartScreen game={game} onContinue={() => begin(true)}
+        onStart={() => game && !game.result ? setConfirm(true) : begin(false)} onArchive={() => setScreen('archive')} />}
+      {screen === 'archive' && <main ref={main} className="main archive-main"><ProfileTab archive={archive} onHome={home} /></main>}
       {screen === 'play' && game && (game.result
-        ? <EndingScreen result={game.result} onRestart={start} onHome={() => setScreen('start')} onCopy={text => void copy(text)} />
+        ? <><EndingScreen result={game.result} onRestart={() => begin(false)} onHome={home} onCopy={copy} />{banner}</>
         : <>
-          <TopHud game={game} muted={archive.muted} onMute={() => update({ ...live.current, muted: !live.current.muted })} onHelp={() => setHelp(true)} onPaper={openPaper} onTickets={() => setTab('portfolio')} />
+          <TopHud game={game} running={running} speed={speed} muted={archive.muted} onPlay={() => setPlaying(!playing)}
+            onSpeed={() => setSpeed(speed === 1 ? 2 : 1)} onSkip={() => dispatch({ type: 'SETTLE_WEEK' })}
+            onMute={() => { if (archive.muted) void unlockAudio(); update({ ...live.current, muted: !archive.muted }) }} />
           <main ref={main} className="main" id="play-content">
-            {tab === 'market' && <MarketTab game={game} onTrade={setSheet} onTickets={() => setTab('portfolio')} />}
-            {tab === 'portfolio' && <PortfolioTab game={game} dispatch={dispatch} onTrade={setSheet} />}
-            {tab === 'huanghe' && <HuangheTab game={game} dispatch={dispatch} onFinancing={() => setTab('portfolio')} />}
-            {tab === 'profile' && <ProfileTab archive={archive} game={game} onRestart={() => setConfirm(true)} />}
+            {tab === 'market' && <MarketTab game={game} category={category} region={region} onCategory={setCategory}
+              onRegion={setRegion} onTrade={setSheet} onNews={() => { setFilter('all'); setTab('news') }} />}
+            {tab === 'news' && <NewsTab game={game} running={running} filter={filter} onFilter={setFilter} onTrade={setSheet} />}
+            {tab === 'portfolio' && <PortfolioTab game={game} dispatch={dispatch} />}
+            {tab === 'profile' && <ProfileTab archive={archive} game={game} dispatch={dispatch} onRestart={() => setConfirm(true)} />}
           </main>
-          <footer className="bottom">
-            <button className="gold advance" onClick={() => dispatch({type:'advance'})}>
-              <Icon name={game.day === 30 ? 'award' : 'bell'} /><span>{game.day === 30 ? '终局收盘 · 揭晓封神榜' : `敲钟收盘 · 进入第 ${game.day + 1} 日`}</span><Icon name="right" size={16} />
-            </button>
-            <nav aria-label="游戏页面" className="tabs">{tabs.map(item => <button key={item.id} aria-current={item.id === tab ? 'page' : undefined} onClick={() => setTab(item.id)}><Icon name={item.icon} size={19} /><span>{item.title}</span></button>)}</nav>
-          </footer>
-          {sheet && <TradeSheet game={game} id={sheet} onClose={() => { setSheet(null); setToast("") }} dispatch={dispatch} toast={toast} />}
-          {help && <OnboardingModal onDone={closeHelp} onPaper={() => { closeHelp(); openPaper() }} />}
-          {paper && <NewspaperModal game={game} onClose={() => setPaper(false)} />}
-          {game.lottery ? <LotteryModal lottery={game.lottery} onClose={() => dispatch({type:'dismissLottery'})} /> : <EventModal game={game} dispatch={dispatch} />}
+          {banner}
+          <nav className="bottom tabs" aria-label="游戏页面">{tabs.map(item => <button key={item.id}
+            aria-current={item.id === tab ? 'page' : undefined} onClick={() => setTab(item.id)}>
+            <Icon name={item.icon} size={19} /><span>{item.title}</span>
+          </button>)}</nav>
+          {sheet && <TradeSheet game={game} id={sheet} dispatch={dispatch} toast={toast} onClose={() => { setSheet(null); setToast('') }} />}
+          {help && <Modal title="开盘指引" onClose={closeHelp}>
+            <p className="eyebrow">2008 年 11 月 · 陆家嘴</p><h2>第一周，即将开盘</h2>
+            <p className="event-body">用 ¥100,000 配置四类资产。消息随盘面自动更新，周五收盘。交易时行情会暂停，顶部可以随时调整时间。</p>
+            <button className="gold full" onClick={closeHelp}>进入交易台</button>
+          </Modal>}
+          {game.event && <EventModal game={game} dispatch={dispatch} />}
         </>)}
-      {confirm && <Modal title="确认重新开局" onClose={() => setConfirm(false)}><h2>另起一本账？</h2><p>开始新局将覆盖当前交易进度，已经收录的战绩和徽章会保留。</p><div className="split"><button className="outline" onClick={() => setConfirm(false)}>继续当前局</button><button className="gold" onClick={start}>确认开新局</button></div></Modal>}
-      {manualCopy && <Modal title="复制战绩" onClose={() => setManualCopy('')}><h2>复制战绩</h2><textarea aria-label="战绩文案" readOnly value={manualCopy} onFocus={event => event.currentTarget.select()} /><p>长按文字或用键盘复制。</p></Modal>}
+      {confirm && <Modal title="确认重新开局" onClose={() => setConfirm(false)}>
+        <h2>重新开局？</h2><p className="event-body">新局将覆盖当前交易进度，已收录的历史战绩和徽章会保留。</p>
+        <div className="split"><button className="outline" onClick={() => setConfirm(false)}>继续当前局</button>
+          <button className="gold" onClick={() => begin(false)}>确认开新局</button></div>
+      </Modal>}
+      {manualCopy && <Modal title="复制战绩" onClose={() => setManualCopy('')}><h2>复制战绩</h2>
+        <p className="event-body">长按文字或使用键盘复制。</p>
+        <textarea aria-label="战绩文案" readOnly value={manualCopy} onFocus={event => event.currentTarget.select()} />
+      </Modal>}
       {!sheet && <ToastLayer text={toast} />}
     </div>
   </div>

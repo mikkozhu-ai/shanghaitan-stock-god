@@ -1,70 +1,115 @@
-import { stocks } from '../data/stocks'
-import type { Catalyst, Flow, Game, Stock } from '../types/game'
+﻿
+import { assetById, assets, categories } from '../data/assets'
+import { eraFor, eraIndex } from '../data/eras'
+import { deskLocations, deskNotes } from '../data/newsTemplates'
+import type { AssetId, Bulletin, Catalyst, Direction, Game, Outlook, Quote } from '../types/game'
 import { sequence } from './rng'
 
-export const MIN_PRICE = 1.5
 export const round = (amount: number) => Math.round(amount * 100) / 100
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
-export const phase = (day: number) => day <= 10 ? '初入西康路' : day <= 20 ? '黄河路风云' : '决战浦江巅'
-const flows: Flow[] = ['吸筹', '拉升', '派发']
+export const directionOf = (change: number): Direction => change > 0 ? 'bullish' : change < 0 ? 'bearish' : 'neutral'
+const between = (rng: ReturnType<typeof sequence>) => rng.next() * 2 - 1
 
-function stockMap(make: (stock: typeof stocks[number]) => Stock): Game['stocks'] {
-  return Object.fromEntries(stocks.map(stock => [stock.id, make(stock)])) as Game['stocks']
+function assetMap<T>(make: (asset: typeof assets[number]) => T) {
+  return Object.fromEntries(assets.map(asset => [asset.id, make(asset)])) as Record<AssetId, T>
 }
 
-export function initialMarket() {
-  return stockMap((stock) => ({
-    price: stock.initial, change: round((stock.initial / stock.history[8] - 1) * 100) / 100,
-    history: [...stock.history], flow: '吸筹',
-  }))
+export const initialMarket = () => assetMap<Quote>(asset => ({
+  price: asset.initial, close: asset.initial, tickChange: 0, history: [asset.initial],
+}))
+
+const marketShocks: Readonly<Partial<Record<number, number>>> = {
+  1: -.038, 3: .043, 19: -.078, 20: -.047, 25: -.046, 29: -.1, 30: .064, 33: -.078, 34: -.043,
 }
 
-export function prepareMarket(day: number, seed: number) {
-  const rng = sequence(seed)
-  const draw = rng.next()
-  const magnitude = .015 + rng.next() * .02
-  const mood = day === 1 ? .017 : draw < (day > 20 ? .52 : .43) ? magnitude
-    : draw > (day > 20 ? .71 : .76) ? -magnitude : (rng.next() - .5) * .01
-  const order = [...stocks]
-  const pendingCatalysts: Catalyst[] = []
-  if (day === 1) {
-    pendingCatalysts.push({ stock: '600603', pct: .105 })
-    order.splice(2, 1)
+export function prepareOutlook(week: number, rng: ReturnType<typeof sequence>): Outlook {
+  return {
+    mood: eraFor(week).mood + (marketShocks[week] ?? 0) + between(rng) * .031,
+    signals: assetMap(() => between(rng)),
+    auctionDraw: rng.next(),
   }
-  while (pendingCatalysts.length < 3) {
-    const [stock] = order.splice(Math.floor(rng.next() * order.length), 1)
-    const pct = rng.next() < (mood < -.01 ? .46 : .67)
-      ? .04 + rng.next() * .07 : -(.04 + rng.next() * .06)
-    pendingCatalysts.push({ stock: stock.id, pct })
-  }
-  return { mood, pendingCatalysts, exceptional: day > 10 && rng.next() < .25, rng: rng.state }
 }
 
-export function safePrice(price: number, change: number, exceptional = false) {
-  const maxPrice = Math.floor(Number.MAX_SAFE_INTEGER / 122)
-  const previous = Number.isFinite(price) ? clamp(price, MIN_PRICE, maxPrice) : MIN_PRICE
-  const low = exceptional ? -.15 : -.12
-  const high = exceptional ? .22 : .16
-  const move = Number.isNaN(change) ? 0 : clamp(change, low, high)
-  // Round inward at the limits so cent rounding cannot breach a daily band.
-  const lowerPrice = Math.ceil((previous * (1 + low) - 1e-9) * 100) / 100
-  const upperPrice = Math.floor((previous * (1 + high) + 1e-9) * 100) / 100
-  return Math.max(MIN_PRICE, clamp(round(previous * (1 + move)), lowerPrice, upperPrice))
+function safePrice(previous: number, pct: number) {
+  return Math.max(.01, round(previous * (1 + pct)))
 }
 
-export function evolveMarket(game: Game) {
+export const auctionSeason = (week: number) => week % 10 === 3 ? '春拍' : week % 10 === 8 ? '秋拍' : null
+export function auctionCatalyst(week: number, outlook: Outlook, boost: number) {
+  const season = auctionSeason(week)
+  const winChance = (season ? .69 : .10) + boost
+  if (outlook.auctionDraw < winChance) return (season ? .064 : .020) + boost * .16
+  return season ? -.028 : boost * .06
+}
+
+const assetGroups = categories.map(category => assets.filter(asset => asset.category === category.id))
+const times = ['09:30', '10:15', '11:30', '13:45', '15:00']
+
+export function liveMarket(game: Game) {
   const rng = sequence(game.rng)
-  const scale = game.day <= 10 ? .65 : game.day <= 20 ? .94 : 1.2
-  const market = stockMap(definition => {
-    const stock = game.stocks[definition.id]
-    const catalyst = game.pendingCatalysts.filter(item => item.stock === definition.id)
-      .reduce((total, item) => total + item.pct, 0)
-    const flow = { 吸筹: .009, 拉升: .038, 派发: -.03 }[stock.flow] * scale
-    const reversion = clamp((definition.initial / stock.price - 1) * .028, -.023, .023)
-    const noise = (rng.next() * 2 - 1) * definition.volatility * scale
-    const price = safePrice(stock.price, game.mood * definition.bias + catalyst + flow + reversion + noise, game.exceptional)
-    const nextFlow = rng.next() < .45 ? stock.flow : flows[(flows.indexOf(stock.flow) + 1) % flows.length]
-    return { price, change: price / stock.price - 1, history: [...stock.history.slice(-14), price], flow: nextFlow }
+  const day = game.dayOfWeek + 1
+  const phase = eraIndex(game.week)
+  const source = deskLocations[phase]
+  const index = game.week - 1
+  const group = day > 1 ? assetGroups[day - 2] : undefined
+  const asset = group?.[index % group.length]
+  const auctionMove = auctionCatalyst(game.week, game.outlook, game.auctionBoost)
+  const season = auctionSeason(game.week)
+  const signal = asset ? game.outlook.signals[asset.id] * asset.volatility : game.outlook.mood
+  const impulse = asset?.category === 'collectibles' ? signal * .58 + auctionMove * .42 : signal * .58
+  const direction = directionOf(Math.abs(impulse) > (asset?.volatility ?? .01) * .12 ? impulse : 0)
+  const kind = !asset ? '宏观' : direction === 'bullish' ? '利好' : direction === 'bearish' ? '利空' : '传闻'
+  const title = asset
+    ? season && asset.category === 'collectibles'
+      ? `朵云轩${season} · ${asset.name}${auctionMove > 0 ? '拍卖成交超出预期' : '竞价低于预展预期'} · ${source}电讯`
+      : `${asset.name} · ${source}${deskNotes[asset.category][index % 10]}`
+    : eraFor(game.week).headline
+  const bulletin: Bulletin = {
+    id: `${game.week}-${day}`, week: game.week, dayOfWeek: day, time: times[day - 1],
+    category: asset?.category ?? 'macro', kind, title, direction, assetId: asset?.id,
+  }
+  const market = assetMap<Quote>(definition => {
+    const quote = game.market[definition.id]
+    const noise = between(rng) * definition.volatility * (definition.category === 'collectibles' ? .045 : .12)
+    const macro = asset ? 0 : impulse * definition.beta * .045
+    const direct = asset?.id === definition.id ? impulse * .13 : 0
+    const price = safePrice(quote.price, noise + macro + direct)
+    return { ...quote, price, tickChange: price - quote.price }
   })
-  return { stocks: market, rng: rng.state }
+  const catalyst: Catalyst[] = asset && direction !== 'neutral' ? [{ assetId: asset.id, pct: impulse * .34 }] : []
+  return {
+    market, rng: rng.state, dayOfWeek: day,
+    catalysts: [...game.catalysts, ...catalyst],
+    news: [bulletin, ...game.news].slice(0, 60),
+  }
+}
+
+export function expectedMove(id: AssetId, week: number, outlook: Outlook) {
+  const asset = assetById[id]
+  const shock = id === 'qie' && (week === 31 || week === 33) ? -.17
+    : id === 'oil' && week === 29 ? -.25 : 0
+  return asset.drift[eraIndex(week)] + outlook.mood * asset.beta + outlook.signals[id] * asset.volatility + shock
+}
+
+export function closeMarket(game: Game, previousMarket: Game['market']) {
+  const rng = sequence(game.rng)
+  const auction = auctionCatalyst(game.week, game.outlook, game.auctionBoost)
+  const market = assetMap<Quote>(asset => {
+    const current = game.market[asset.id]
+    const anchor = asset.drift.reduce((price, drift, index) => {
+      const weeks = clamp(game.week - index * 10 - 1, 0, 10)
+      return price * (1 + drift) ** weeks
+    }, asset.initial)
+    const reversion = clamp(Math.log(anchor / current.close) * .033, -.075, .075)
+    const circuit = asset.category === 'bonds' ? asset.id === 'cn10y' ? .004 : .001
+      : asset.category === 'collectibles' ? .25 : .46
+    const catalyst = game.catalysts.reduce((total, item) => total + (item.assetId === asset.id ? item.pct : 0), 0)
+    const intraday = (current.price / current.close - 1) * .38
+    const auctionMove = asset.category === 'collectibles' ? auction : 0
+    const noise = between(rng) * asset.volatility * .11
+    const move = expectedMove(asset.id, game.week, game.outlook) + intraday + catalyst + auctionMove + reversion + noise
+    const price = safePrice(current.close, clamp(move, -circuit, circuit))
+    return { price, close: price, tickChange: price - previousMarket[asset.id].price, history: [...current.history, price].slice(-20) }
+  })
+  return { market, rng: rng.state }
 }

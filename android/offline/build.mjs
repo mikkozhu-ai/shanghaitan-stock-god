@@ -1,10 +1,14 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const source = fileURLToPath(new URL('.', import.meta.url))
 const root = fileURLToPath(new URL('../..', import.meta.url))
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const [major = 0, minor = 1, patch = 0] = String(pkg.version || '0.1.0').split('.').map(n => Number(n) || 0)
+const versionTag = patch > 0 ? `${major}.${minor}.${patch}` : `${major}.${minor}`
+const versionCode = String(Math.max(1, major * 10000 + minor * 100 + patch))
 const dist = join(root, 'dist')
 const scratch = join(root, 'node_modules', '.tmp', 'offline-apk')
 const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? join(process.env.LOCALAPPDATA, 'Android', 'Sdk')
@@ -20,7 +24,7 @@ const classes = join(work, 'classes')
 const assets = join(work, 'assets')
 const signed = join(work, 'signed.apk')
 const apkDir = join(root, 'android', 'app', 'build', 'outputs', 'apk', 'offline')
-const apk = join(apkDir, '上海滩股神-v0.1.apk')
+const apk = join(apkDir, `上海滩股神-v${versionTag}.apk`)
 const key = join(scratch, 'debug.keystore')
 for (const folder of [classes, assets, apkDir]) mkdirSync(folder, { recursive: true })
 cpSync(dist, join(assets, 'public'), { recursive: true })
@@ -40,7 +44,7 @@ run(fromJdk('java'), ['-cp', join(tools, 'lib', 'd8.jar'), 'com.android.tools.r8
 // Keep AAPT arguments relative because the Windows native tools can misread Unicode absolute paths.
 run(join(tools, 'aapt2.exe'), ['compile', '--dir', 'res', '-o', 'resources.zip'], work)
 run(join(tools, 'aapt2.exe'), ['link', '-I', '../android.jar', '--manifest', 'AndroidManifest.xml', '--min-sdk-version', '26',
-  '--target-sdk-version', '34', '--version-code', '1', '--version-name', '0.1', '-o', 'unsigned.apk', 'resources.zip'], work)
+  '--target-sdk-version', '34', '--version-code', versionCode, '--version-name', versionTag, '-o', 'unsigned.apk', 'resources.zip'], work)
 run(fromJdk('jar'), ['--update', '--file', 'unsigned.apk', 'assets', 'classes.dex'], work)
 run(join(tools, 'zipalign.exe'), ['-f', '4', 'unsigned.apk', 'aligned.apk'], work)
 if (!existsSync(key)) {

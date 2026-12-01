@@ -1,216 +1,190 @@
-import { eventById, events } from '../data/events'
+﻿
+import { assetById, assets } from '../data/assets'
 import { contactById } from '../data/contacts'
 import { endings } from '../data/endings'
-import { moodHeadline, newsTemplates } from '../data/newsTemplates'
-import { stockById, stocks } from '../data/stocks'
-import type { AchievementId, Action, Game, Intel, Outcome, Result } from '../types/game'
-import { evolveMarket, initialMarket, prepareMarket, round } from './market'
+import { TICKS_PER_WEEK, TOTAL_WEEKS } from '../data/eras'
+import { eventById, events } from '../data/events'
+import type { AchievementId, Action, ContactId, Game, Intel, Outcome, Result } from '../types/game'
+import { auctionSeason, closeMarket, directionOf, expectedMove, initialMarket, liveMarket, prepareOutlook, round } from './market'
 import { sequence } from './rng'
-import { accrueInterest, amountValid, equity, INITIAL_CASH, LOT_SIZE, marginWarning, settleFinancing, trade } from './trading'
+import { INITIAL_CASH, contribution, emptyContributions, equity, holdingValue, interestRate, marginWarning, settleFinancing, trade } from './trading'
 
-export const SUBSCRIPTION_DAYS = [4, 11, 18, 24]
-export const TICKET_PRICE = 300
-export const TICKET_LIMIT = 10
-export const lotteryOpen = (day: number) => SUBSCRIPTION_DAYS.includes(day)
-export const lotteryOdds = (game: Game) => game.boosted ? .45 : .28
-export const visitFee = (game: Game, contact: keyof typeof contactById, queue = false) => {
-  if (queue) return 200
-  if (contact === 'li') return Math.min(600, Math.max(300, Math.floor(equity(game) * .06 / 50) * 50))
-  return contactById[contact].fee
-}
-export const resolveEnding = (net: number, bust = false) =>
-  bust || net <= 0 ? endings[5] : endings.find(ending => net >= ending.floor) ?? endings[5]
+export const EVENT_WEEKS = [5, 11, 17, 23, 29, 35]
+export const resolveEnding = (net: number) => net <= 0 ? endings[5] : endings.find(ending => net >= ending.floor)!
 
-export function newGame(seed: number, id = `1992-${seed >>> 0}`): Game {
+export function newGame(seed: number, id = `2008-${seed >>> 0}`): Game {
   const rng = sequence(seed)
   const eventDeck = events.map(event => event.id)
   for (let i = eventDeck.length - 1; i > 0; i--) {
     const j = Math.floor(rng.next() * (i + 1))
-    ;[eventDeck[i], eventDeck[j]] = [eventDeck[j], eventDeck[i]]
+    const picked = eventDeck[j]
+    eventDeck[j] = eventDeck[i]
+    eventDeck[i] = picked
   }
-  const nextEvent = 3 + Number(rng.next() >= .5)
+  const outlook = prepareOutlook(1, rng)
+  const nextOutlook = prepareOutlook(2, rng)
   return {
-    id, ...prepareMarket(1, rng.state), intelRng: (seed ^ 0xab319104) >>> 0, day: 1, cash: INITIAL_CASH, debt: 0,
-    stocks: initialMarket(), positions: {}, newsRead: false, points: 2,
-    contacts: { uncle: 1, li: 1, qiang: 1, kid: 1 }, intel: [], reputation: 0,
-    tickets: 0, boosted: false, lottery: null, lifetimeWins: 0, nextEvent, eventDeck,
-    event: null, eventResult: null, receivables: [], trades: 0, sales: 0, wins: 0, realized: 0,
-    usedLeverage: false, curve: [], bestDay: 0, achievements: [], result: null,
+    id, rng: rng.state, intelRng: (seed ^ 0xab319104) >>> 0, week: 1, dayOfWeek: 0,
+    cash: INITIAL_CASH, debt: 0, market: initialMarket(), positions: {},
+    outlook, nextOutlook, catalysts: [], auctionBoost: 0, nextAuctionBoost: 0, news: [], reports: [],
+    points: 3, contacts: { laolu: 1, lin: 1, zhang: 1, shen: 1 }, intel: [], reputation: 0,
+    eventDeck, event: null, trades: 0, realized: emptyContributions(), coupons: 0, interest: 0,
+    usedLeverage: false, equityHistory: [INITIAL_CASH], achievements: [], result: null,
   }
 }
 
 function collect(game: Game): Game {
   const unlocked = new Set<AchievementId>(game.achievements)
+  const held = assets.filter(asset => Boolean(game.positions[asset.id]))
+  if (new Set(held.map(asset => asset.category)).size === 4) unlocked.add('diversified')
+  if (game.coupons >= 500) unlocked.add('coupons')
+  if (held.filter(asset => asset.category === 'collectibles').length === 4) unlocked.add('collector')
+  if (Object.values(game.contacts).every(level => level === 5)) unlocked.add('social')
   const net = equity(game)
-  if (game.wins > 0) unlocked.add('profit')
-  if (game.lifetimeWins >= 3) unlocked.add('lottery')
-  if (game.usedLeverage && net >= 50000) unlocked.add('leverage')
-  if (game.reputation >= 15) unlocked.add('social')
-  if (game.bestDay >= 5000) unlocked.add('daily')
-  if (game.result && game.result.ending !== 'bust') {
-    if (net > INITIAL_CASH) unlocked.add('red')
-    if (net >= 15000 && game.debt === 0) unlocked.add('debtfree')
-    if (game.result.ending === 'legend') unlocked.add('legend')
-  }
+  if (net >= 1_000_000) unlocked.add('million')
+  if (game.result && !game.usedLeverage && net >= 140_000) unlocked.add('debtfree')
+  if (game.result?.ending === 'legend') unlocked.add('legend')
   return { ...game, achievements: [...unlocked] }
 }
 
-function finish(game: Game, bust: boolean): Outcome {
-  const net = equity(game)
-  const result: Result = {
-    id: game.id, day: game.day, ending: resolveEnding(net, bust).id, equity: net,
-    trades: game.trades, sales: game.sales, wins: game.wins, bestDay: game.bestDay,
-    reputation: game.reputation, curve: game.curve,
-  }
-  const outstanding = bust ? round(Math.max(0, -net)) : game.debt
-  return {
-    game: { ...game, result, ...(bust ? { positions: {}, cash: 0, debt: outstanding, receivables: [] } : {}) },
-    sound: bust ? 'alarm' : 'bell',
-  }
-}
-
-function advance(game: Game): Outcome {
-  const moved = evolveMarket(game)
-  const rng = sequence(moved.rng)
-  const nextDay = Math.min(30, game.day + 1)
-  const due = game.receivables.filter(item => item.day <= nextDay)
-  const returned = due.reduce((sum, item) => sum + item.amount, 0)
-  const tickets = game.tickets
-  let wins = 0
-  let payout = 0
-  for (let i = 0; i < tickets; i++) {
-    if (rng.next() < lotteryOdds(game)) {
-      wins++
-      payout += 1200 + Math.floor(rng.next() * 1001)
-    }
-  }
-  let settled = accrueInterest({ ...game, ...moved })
-  const bust = equity(settled) <= 0
-  settled = {
-    ...settled,
-    rng: rng.state,
-    receivables: settled.receivables.filter(item => item.day > nextDay),
-    cash: round(settled.cash + (bust ? 0 : payout + returned)),
-    realized: round(settled.realized + (bust ? 0 : payout)),
-    lottery: !bust && tickets > 0 ? { day: nextDay, tickets, wins, payout } : null,
-    lifetimeWins: game.lifetimeWins + (bust ? 0 : wins),
-    tickets: 0, boosted: false,
+function settleWeek(game: Game, previousMarket: Game['market']): Outcome {
+  const closed = { ...game, ...closeMarket(game, previousMarket) }
+  const coupons = round(assets.reduce((sum, { id, yield: rate }) =>
+    sum + (rate ? round(holdingValue(closed, id) * rate / 52) : 0), 0))
+  const interest = round(game.debt * interestRate(game))
+  const balance = round(game.cash + coupons - interest)
+  const settled = {
+    ...closed, cash: Math.max(0, balance), debt: round(game.debt + Math.max(0, -balance)),
+    coupons: round(game.coupons + coupons), interest: round(game.interest + interest),
   }
   const net = equity(settled)
-  const previous = game.curve.at(-1) ?? INITIAL_CASH
-  settled = { ...settled, curve: [...game.curve, net], bestDay: Math.max(game.bestDay, round(net - previous)) }
-  if (bust || game.day === 30) return finish(settled, bust)
+  const report = { week: game.week, equity: net, change: round(net - game.equityHistory.at(-1)!), coupons, interest }
+  const after = { ...settled, reports: [report, ...game.reports], equityHistory: [...game.equityHistory, net] }
+  if (net <= 0 || game.week === TOTAL_WEEKS) {
+    const result: Result = {
+      id: game.id, week: game.week, ending: resolveEnding(net).id, equity: net,
+      trades: game.trades, equityHistory: after.equityHistory, contributions: contribution(after),
+      coupons: after.coupons, interest: after.interest,
+    }
+    const liquidation = net <= 0 ? { positions: {}, cash: 0, debt: Math.max(0, -net) } : {}
+    return { game: { ...after, ...liquidation, result }, sound: net <= 0 ? 'alarm' : 'bell' }
+  }
 
-  const event = nextDay === game.nextEvent && nextDay < 30 ? game.eventDeck[0] ?? null : null
-  const nextEvent = event ? nextDay + 2 + Number(rng.next() >= .5) : game.nextEvent
-  const sound = marginWarning(settled) && !marginWarning(game) ? 'alarm' : wins ? 'win' : 'bell'
+  const rng = sequence(after.rng)
+  const week = game.week + 1
+  const nextOutlook = prepareOutlook(Math.min(week + 1, TOTAL_WEEKS), rng)
+  const event = EVENT_WEEKS.includes(game.week)
+    ? game.eventDeck.find(id => (eventById.get(id)?.availableFrom ?? Infinity) <= week) ?? null
+    : null
   return {
-    game: { ...settled, ...prepareMarket(nextDay, rng.state), day: nextDay, points: 2, newsRead: false,
-      event, nextEvent, eventDeck: event ? game.eventDeck.slice(1) : game.eventDeck },
-    message: returned ? `厂友归还 ¥${returned.toLocaleString('zh-CN')}` : undefined,
-    sound,
+    game: {
+      ...after, rng: rng.state, week, dayOfWeek: 0, points: 3, outlook: game.nextOutlook, nextOutlook,
+      catalysts: [], auctionBoost: game.nextAuctionBoost, nextAuctionBoost: 0,
+      event, eventDeck: event ? game.eventDeck.filter(id => id !== event) : game.eventDeck,
+    },
+    sound: marginWarning(after) && !marginWarning(game) ? 'alarm' : 'bell',
   }
 }
 
-function visit(game: Game, contact: keyof typeof contactById, queue = false): Outcome {
-  if (game.points <= 0) return { game, message: '今天的行动点已用完' }
-  if (queue && (contact !== 'kid' || !lotteryOpen(game.day) || game.boosted))
-    return { game, message: '本期无法再次安排排队' }
-  const cost = visitFee(game, contact, queue)
-  if (game.cash < cost) return { game, message: '可用现金不足' }
-
-  const level = Math.min(5, game.contacts[contact] + 1)
-  const source = contactById[contact].name
-  const note = (text: string): Intel => ({ day: game.day, source, text })
-  const rng = sequence(game.intelRng)
-  let notes: Intel[]
-  if (queue) {
-    notes = [note('小宁波已在柜台前占好位置，本期全部认购证中签率升至 45%。')]
-  } else if (contact === 'uncle') {
-    const { label, detail } = moodHeadline(game.mood)
-    notes = [note(`明日大盘「${label}」。${detail}${label === '偏多' ? '可留意高弹性题材。' : '优先看防御板块和现金余量。'}`)]
-  } else if (contact === 'qiang') {
-    const first = Math.floor(rng.next() * stocks.length)
-    const second = (first + 1 + Math.floor(rng.next() * (stocks.length - 1))) % stocks.length
-    notes = [stocks[first], stocks[second]].map(stock => {
-      const flow = game.stocks[stock.id].flow
-      return { ...note(`${stock.name}主力正处于${flow}，这批筹码会影响次日开盘。`), stock: stock.id, badge: `主力${flow}`, direction: flow === '派发' ? -1 : 1 }
-    })
-  } else {
-    // The newspaper prints the first two catalysts; private sources can reveal the unprinted one.
-    const catalyst = contact === 'li' ? game.pendingCatalysts[2] : game.pendingCatalysts[Math.floor(rng.next() * 3)]
-    const confidence = contact === 'li' ? Math.min(.95, .80 + level * .025) : .70
-    const expectedMove = contact === 'li' ? evolveMarket(game).stocks[catalyst.stock].change : catalyst.pct
-    const direction = (Math.sign(expectedMove) || Math.sign(catalyst.pct)) * (rng.next() < confidence ? 1 : -1)
-    const stock = stockById[catalyst.stock]
-    const sign = direction > 0 ? 'up' : 'down'
-    notes = contact === 'li'
-      ? [{ ...note(`${stock.name}明日${direction > 0 ? '看涨' : '看跌'}。包厢口风可信度 ${Math.round(confidence * 100)}%。`), stock: stock.id, badge: direction > 0 ? '内幕看涨' : '内幕预警', direction }]
-      : [note(`${stock.sector} · ${newsTemplates[stock.id][sign]}。可信度约 70%。`)]
+function advance(game: Game, skip: boolean): Outcome {
+  let intraday = { ...game, ...liveMarket(game) }
+  if (skip) {
+    while (intraday.dayOfWeek < TICKS_PER_WEEK) intraday = { ...intraday, ...liveMarket(intraday) }
   }
+  return intraday.dayOfWeek === TICKS_PER_WEEK ? settleWeek(intraday, game.market) : { game: intraday }
+}
+
+const overseasAndMacro = assets.filter(asset => asset.region === 'global_stock' || asset.category === 'commodities')
+const domestic = assets.filter(asset => asset.region === 'cn_stock')
+const collections = assets.filter(asset => asset.category === 'collectibles')
+const forecastGroups = [
+  { label: '股市', assets: assets.filter(asset => asset.category === 'stocks') },
+  { label: '国债', assets: assets.filter(asset => asset.category === 'bonds') },
+  { label: '大宗/币', assets: assets.filter(asset => asset.category === 'commodities') },
+]
+const nextWeek = (game: Game) => Math.min(game.week + 1, TOTAL_WEEKS)
+
+function visit(game: Game, contact: ContactId): Outcome {
+  if (game.points <= 0) return { game, message: '本周行动点已用完' }
+  const level = Math.min(5, game.contacts[contact] + 1)
+  const rng = sequence(game.intelRng)
+  const week = nextWeek(game)
+  const move = (id: typeof assets[number]['id']) => expectedMove(id, week, game.nextOutlook)
+  const note: Intel = { id: game.reputation + 1, contact, week, text: '' }
+  let nextAuctionBoost = game.nextAuctionBoost
+
+  if (contact === 'laolu') {
+    const ranked = forecastGroups.map(group => ({
+      label: group.label, move: group.assets.reduce((sum, asset) => sum + move(asset.id), 0) / group.assets.length,
+    })).sort((a, b) => b.move - a.move)
+    note.text = `${ranked[0].label}相对占优，下周强弱暂看 ${ranked.map(group => group.label).join(' ＞ ')}。${level >= 3 ? '你的融资周息已调整至 1.4%。' : ''}`
+  } else if (contact === 'lin') {
+    const ranked = [...overseasAndMacro].sort((a, b) => Math.abs(move(b.id)) - Math.abs(move(a.id)))
+    const asset = ranked[Math.floor(rng.next() * 3)]
+    const confidence = .85 + (level - 2) / 30
+    const positive = (move(asset.id) > 0) === (rng.next() < confidence)
+    note.assetId = asset.id
+    note.direction = directionOf(positive ? 1 : -1)
+    note.badge = positive ? '🔥研报看多' : '⚠️研报预警'
+    note.text = `${asset.name}下周${positive ? '偏强，留意资金进场' : '偏弱，留意估值回调'}。研报可信度 ${Math.round(confidence * 100)}%。`
+  } else if (contact === 'zhang') {
+    const asset = domestic[Math.floor(rng.next() * domestic.length)]
+    const bullish = game.nextOutlook.signals[asset.id] > 0
+    note.assetId = asset.id
+    note.badge = bullish ? '主力吸筹' : '主力派发'
+    note.direction = directionOf(bullish ? 1 : -1)
+    note.text = `${asset.name}预期出现${note.badge}，可结合下周订单与业绩披露观察。`
+  } else {
+    const asset = collections[Math.floor(rng.next() * collections.length)]
+    const preview = auctionSeason(week)
+    nextAuctionBoost = Math.max(nextAuctionBoost, .07 + level * .02)
+    note.assetId = asset.id
+    note.badge = preview ? `${preview}预展` : '鉴藏笔记'
+    note.direction = 'bullish'
+    note.text = `${asset.name}的来源与品相记录齐备。下周${preview ?? '场外委托'}的利好概率及估值预期上调。`
+  }
+
   return {
-    game: { ...game, intelRng: rng.state, cash: round(game.cash - cost), points: game.points - 1,
-      contacts: { ...game.contacts, [contact]: level }, intel: [...notes, ...game.intel],
-      reputation: game.reputation + 1, boosted: game.boosted || queue },
-    message: notes[0].text, sound: 'paper',
+    game: {
+      ...game, intelRng: rng.state, nextAuctionBoost, points: game.points - 1,
+      contacts: { ...game.contacts, [contact]: level }, intel: [note, ...game.intel].slice(0, 120),
+      reputation: game.reputation + 1,
+    },
+    message: `已收录${contactById[contact].name}的情报`,
   }
 }
 
 function choose(game: Game, index: number): Outcome {
-  const choice = game.event ? eventById[game.event]?.choices[index] : undefined
+  const choice = game.event ? eventById.get(game.event)?.choices[index] : undefined
   if (!choice) return { game }
   const cash = round(game.cash + (choice.cash ?? 0))
   if (cash < 0) return { game, message: '可用现金不足' }
-  const pendingCatalysts = [...game.pendingCatalysts]
-  const intel = [...game.intel]
-  if (choice.catalyst) {
-    const [stock, pct] = choice.catalyst
-    const i = pendingCatalysts.findIndex(item => item.stock === stock)
-    if (i < 0) pendingCatalysts.push({ stock, pct })
-    else pendingCatalysts[i] = { stock, pct }
-    intel.unshift({ day: game.day, source: '商战快讯', stock, badge: '商战催化', direction: Math.sign(pct), text: choice.result })
+  const catalysts = choice.catalyst ? [...game.catalysts, choice.catalyst] : game.catalysts
+  return {
+    game: { ...game, cash, catalysts, reputation: game.reputation + (choice.reputation ?? 0), event: null },
+    message: choice.detail, sound: 'paper',
   }
-  const receivables = choice.loan
-    ? [...game.receivables, { day: Math.min(30, game.day + 5), amount: 2800 }]
-    : game.receivables
-  return { game: { ...game, cash, intel, pendingCatalysts, receivables, event: null,
-    eventResult: choice.result, exceptional: game.exceptional || Boolean(choice.catalyst),
-    reputation: game.reputation + (choice.reputation ?? 0) }, sound: 'paper' }
 }
 
 function act(game: Game, action: Action): Outcome {
   if (game.result) return { game }
   if (action.type === 'choose') return choose(game, action.choice)
-  if (action.type === 'dismissLottery') return { game: { ...game, lottery: null } }
-  if (action.type === 'dismissEventResult') return { game: { ...game, eventResult: null } }
-  if (game.event || game.lottery || game.eventResult) return { game, message: '请先处理今日消息' }
+  if (game.event) return { game }
   switch (action.type) {
-    case 'trade': return trade(game, action.stock, action.side, action.lots)
-    case 'liquidate': {
-      let next = game
-      for (const stock of stocks) {
-        const position = next.positions[stock.id]
-        if (position) next = trade(next, stock.id, 'sell', position.shares / LOT_SIZE).game
-      }
-      return next === game ? { game } : { game: next, message: '全部持仓已卖出', sound: 'sell' }
-    }
+    case 'trade': return trade(game, action.assetId, action.side, action.lots)
     case 'borrow':
     case 'repay': return settleFinancing(game, action.type, action.amount)
-    case 'subscribe': {
-      if (!lotteryOpen(game.day)) return { game, message: '今日没有认购证窗口' }
-      const cost = action.amount * TICKET_PRICE
-      if (!amountValid(action.amount) || action.amount + game.tickets > TICKET_LIMIT || cost > game.cash)
-        return { game, message: '超过认购上限或可用现金不足' }
-      return { game: { ...game, cash: round(game.cash - cost), tickets: game.tickets + action.amount,
-        realized: round(game.realized - cost) }, message: `已申购 ${action.amount} 张 · 明日开奖`, sound: 'buy' }
-    }
-    case 'visit': return visit(game, action.contact, action.queue)
-    case 'advance': return advance(game)
-    case 'read': return { game: game.newsRead ? game : { ...game, newsRead: true } }
+    case 'visit': return visit(game, action.contact)
+    case 'TICK_LIVE':
+    case 'SETTLE_WEEK': return advance(game, action.type === 'SETTLE_WEEK')
   }
 }
 
 export function reduceGame(game: Game, action: Action): Outcome {
   const outcome = act(game, action)
   return outcome.game === game ? outcome : { ...outcome, game: collect(outcome.game) }
+}
+
+export function activeIntel(game: Game, assetId: keyof typeof assetById) {
+  return game.intel.find(note => note.assetId === assetId && note.week >= game.week)
 }

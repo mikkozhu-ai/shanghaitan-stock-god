@@ -1,46 +1,48 @@
-import { equity } from '../engine/trading'
+﻿
+import { equity, INITIAL_CASH } from '../engine/trading'
 import type { Game } from '../types/game'
 import { Icon, money } from './ui'
 
-export function Skyline() {
-  const blocks = [[0,91,29],[28,103,31],[58,77,34],[93,98,25],[117,66,47],[168,94,37],[204,105,23],[227,87,45],[276,97,37],[313,71,36],[352,101,40],[395,87,34],[427,104,26]]
-  return <svg className="skyline" viewBox="0 0 452 184" aria-hidden="true">
-    <defs>
-      <linearGradient id="sky-fill" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor="#473622"/><stop offset="1" stopColor="#101d18"/></linearGradient>
-      <linearGradient id="river-fade" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor="#fa9c52" stopOpacity=".72"/><stop offset="1" stopColor="#fa9c52" stopOpacity="0"/></linearGradient>
-    </defs>
-    <g fill="none" stroke="#cc9a56" opacity=".28"><path d="M0 117h452M0 125h452M21 135h90m26 0h83m109 0h91M6 150h132m132 0h174M48 163h44m274 0h45" /><path d="M18 91V42m-10 10 10-10 10 10m407 37V53m-10 10 10-10 10 10" /></g>
-    <g fill="url(#sky-fill)" stroke="#b37f47" strokeWidth="1">
-      {blocks.map(([x,y,w]) => <g key={x}><path d={`M${x} 118V${y}h${w}v${118-y}z M${x+3} ${y}v-4h${w-6}v4`} />
-        {Array.from({length: Math.floor(w/7)-1}, (_,i) => <path key={i} d={`M${x+7+i*7} ${y+6}v${108-y}`} strokeDasharray="2 4" opacity=".85" />)}</g>)}
-      <path d="M184 106V72h9V52h6V35h3v17h6v20h9v34z M188 82h25m-19-10h13m-10-17h9" />
-      <circle cx="200.5" cy="64" r="4" fill="#f3b36c"/>
-      <path d="M237 88V67h4V49q6-18 13 0v18h5v21zM242 68h11m-6-19v14"/>
-    </g>
-    <path d="M0 118h452" stroke="#ecb575" opacity=".7"/>
-    {[36,63,99,121,145,163,187,200,209,237,252,283,295,326,338,372,407,434].map((x,i) =>
-      <path key={x} d={`M${x} 121l${(i%5)-2} ${17+i%5*8}`} stroke="url(#river-fade)" strokeWidth={i%3+1} opacity=".58" />)}
-  </svg>
-}
-
-export function StartScreen({ game, onContinue, onStart, onArchive }: { game: Game | null; onContinue: () => void; onStart: () => void; onArchive: () => void }) {
+export function StartScreen({ game, onContinue, onStart, onArchive }: {
+  game: Game | null; onContinue: () => void; onStart: () => void; onArchive: () => void
+}) {
   return <main className="start-screen">
     <div className="poster">
-      <div className="poster-frame" aria-hidden="true"><i /><i /><i /><i /></div>
-      <div className="poster-location"><span>上海</span><span className="diamond">◆</span><span>西康路</span></div>
-      <div className="year"><span />1992<span /></div>
+      <div className="poster-frame" aria-hidden="true" />
+      <p className="poster-location">上海 · 浦东</p>
+      <p className="poster-years">2008–2025</p>
       <h1>上海滩股神</h1>
-      <div className="poster-subtitle">黄 河 路 风 云</div>
-      <Skyline />
-      <p className="poster-quote">“西康路的钟一响，黄河路就有新故事。”</p>
-      <div className="poster-contract"><span><b>¥10,000</b> 本钱</span><span><b>30</b> 个交易日</span></div>
+      <p className="poster-subtitle">陆家嘴风云</p>
+      <svg className="skyline" viewBox="0 0 400 164" aria-hidden="true">
+        <defs>
+          <linearGradient id="skyline-fill" x2="0" y2="1">
+            <stop stopColor="#725331" /><stop offset="1" stopColor="#141f19" />
+          </linearGradient>
+          <linearGradient id="skyline-water" x2="0" y2="1">
+            <stop stopColor="#c79453" stopOpacity=".42" /><stop offset="1" stopColor="#c79453" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g fill="url(#skyline-fill)" stroke="#d2a76b" strokeWidth=".8">
+          <path d="M0 125V113h20v-9h20v21m-3 0V97h13v-8h19v36m-3 0v-17h25V96h18v29m-4 0V107h17v-8h13v26m5 0V89h27v36m-8 0V76h17v49m0 0V103h23v22" />
+          <path d="M77 125l9-34V62h-3v-2h4V46h1V22h2v24h2v14h4v2h-4v29l9 34z" />
+          <circle cx="89" cy="63" r="5" /><circle cx="89" cy="88" r="9" />
+          <path d="M195 125V69h7V56h4V43h5V32h6v11h5v13h4v13h7v56z M201 74h26m-21-14h16m-12-15h8" />
+          <path fillRule="evenodd" d="M230 125l6-83 2-28h33l2 29 6 82zm12-104 4 16h17l4-16z" />
+          <path d="M277 125c0-20 4-43 8-71s11-42 20-50c8 11 15 38 15 68v53z M288 46c7-6 16-7 28-5m-32 20c10-5 23-6 34-5m-37 24c11-6 26-7 38-6m-40 30c12-6 28-7 41-6" />
+          <path d="M321 125V94h19v31m-2 0V80h25v45m0 0v-18h12V96h15v29m0 0v-12h10v12M0 125h400" />
+        </g>
+        <g stroke="#dfb274" strokeWidth=".7" opacity=".32"><path d="M2 132h98m12 0h159m29 0h100M10 142h166m50 0h154m-340 12h59m155 0h110" /></g>
+        <g stroke="url(#skyline-water)" strokeWidth="3"><path d="M70 127v17m20-17v30m118-30v20m38-20v32m14-32v18m43-18v28m44-28v18" /></g>
+      </svg>
+      <p className="poster-note">2008 年 11 月 · 环球金融中心刚落成，危机后的陆家嘴等着下一笔交易。</p>
+      <div className="poster-contract"><span>起始资金 <b>{money(INITIAL_CASH).replace('.00', '')}</b></span><span>交易周期 <b>40 周</b></span></div>
     </div>
     <div className="start-actions">
       {game && <button className="gold start-button" onClick={onContinue}>
-        <span>{game.result ? '查阅上一局战报' : `继续第 ${game.day} 交易日`}<small>{money(equity(game))} 净资产</small></span><Icon name="right" />
+        <span>{game.result ? '查阅上一局战报' : `继续第 ${game.week} 周`}<small>净资产 {money(equity(game))}</small></span><Icon name="right" />
       </button>}
-      <button className={game ? 'outline start-button secondary-start' : 'gold start-button'} onClick={onStart}><span>踏入西康路<small>开始新局</small></span><Icon name="right" /></button>
-      <button className="text-button archive-link" onClick={onArchive}><Icon name="archive" size={17} /> 结局图鉴与历史战绩</button>
+      <button className={`${game ? 'outline' : 'gold'} start-button`} onClick={onStart}>开启 2008 新局 <Icon name="right" /></button>
+      <button className="text-button archive-link" onClick={onArchive}><Icon name="archive" size={17} /> 结局与战绩</button>
     </div>
   </main>
 }

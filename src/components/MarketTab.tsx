@@ -1,38 +1,57 @@
-import { moodHeadline } from '../data/newsTemplates'
-import { stocks } from '../data/stocks'
-import { SUBSCRIPTION_DAYS, lotteryOpen } from '../engine/gameReducer'
-import type { Game, StockId } from '../types/game'
+﻿
+import { assets, categories } from '../data/assets'
+import { activeIntel } from '../engine/gameReducer'
+import type { AssetCategory, AssetId, Game, StockRegion } from '../types/game'
 import { SparklineSvg } from './SparklineSvg'
-import { Icon, money, percent, tone } from './ui'
+import { directionTone, Icon, money, percent, tone, weekMove } from './ui'
 
-export function MarketTab({ game, onTrade, onTickets }: { game: Game; onTrade: (id: StockId) => void; onTickets: () => void }) {
-  const next = SUBSCRIPTION_DAYS.find(day => day >= game.day)
-  const breadth = stocks.filter(stock => game.stocks[stock.id].change > 0).length
-  const falling = stocks.filter(stock => game.stocks[stock.id].change < 0).length
-  return <>
-    <div className="market-bulletin"><span><i /> 营业部快讯</span><strong>{moodHeadline(game.mood).title}</strong><small><b className="up">{breadth} 涨</b> · <b className="down">{falling} 跌</b></small></div>
-    {next && <button className={`ticket-banner ${lotteryOpen(game.day) ? 'ticket-open' : ''}`} onClick={onTickets}>
-      <Icon name="ticket" /><span><b>1992 股票认购证</b><small>{next === game.day ? '今日开放 · 明日摇号' : `距第 ${next} 日申购还有 ${next - game.day} 天`}</small></span><Icon name="right" size={16} />
-    </button>}
-    <div className="section-title"><div><h1>西康路行情</h1><small>沪上六股</small></div><span>现价 / 涨跌幅</span></div>
-    <div className="stock-list">
-      {stocks.map(definition => {
-        const stock = game.stocks[definition.id]
-        const position = game.positions[definition.id]
-        const badgeInfo = [...new Map(game.intel.filter(note => note.day === game.day && note.stock === definition.id).reverse()
-          .map(note => [note.source, note])).values()]
-        return <button className="stock-card" key={definition.id} onClick={() => onTrade(definition.id)}>
-          <span className="stock-name"><strong>{definition.name}</strong><small>{definition.id} <i /> {definition.sector}</small>
-            {(badgeInfo.length > 0 || position) && <span className="badges">
-              {badgeInfo.map(note => <span className={`badge ${tone(note.direction ?? 0)}`} key={note.source}>{note.badge}</span>)}
-              {position && <span className="badge">持 {position.shares / 10} 手</span>}
-            </span>}
-          </span>
-          <SparklineSvg data={stock.history.slice(-10)} color={`var(--${tone(stock.change)})`} label={`${definition.name}走势`} />
-          <span className={`stock-value ${tone(stock.change)}`}><strong>{money(stock.price)}</strong><small className="change">{percent(stock.change)}</small></span>
-          <Icon name="right" size={13} />
-        </button>
-      })}
+const regions = [
+  { id: 'all', label: '全部' }, { id: 'cn_stock', label: '沪深A股' }, { id: 'global_stock', label: '海外股票' },
+] as const
+export type RegionFilter = 'all' | StockRegion
+
+export function MarketTab({ game, category, region, onCategory, onRegion, onTrade, onNews }: {
+  game: Game; category: AssetCategory; region: RegionFilter
+  onCategory: (value: AssetCategory) => void; onRegion: (value: RegionFilter) => void
+  onTrade: (id: AssetId) => void; onNews: () => void
+}) {
+  const bulletin = game.news[0]
+  const rows = assets.filter(asset => asset.category === category &&
+    (category !== 'stocks' || region === 'all' || asset.region === region))
+  return <section aria-label="资产交易">
+    <div className="ticker">
+      <span className={`ticker-mark ${bulletin ? directionTone(bulletin.direction) : ''}`}>⚡ {bulletin?.kind ?? '电讯'}</span>
+      <button className="ticker-headline" onClick={() => bulletin?.assetId ? onTrade(bulletin.assetId) : onNews()} title={bulletin?.title}>
+        {bulletin?.title ?? '实时电讯 · 等待开盘'}
+      </button>
+      <button className="ticker-link" onClick={onNews}>查看快讯 <Icon name="right" size={12} /></button>
     </div>
-  </>
+    <div className="category-tabs" role="group" aria-label="交易资产分类">
+      {categories.map(item => <button key={item.id} aria-pressed={item.id === category} onClick={() => onCategory(item.id)}>{item.label}</button>)}
+    </div>
+    {category === 'stocks' && <div className="pills" role="group" aria-label="股票地区筛选">
+      {regions.map(item => <button key={item.id} aria-pressed={item.id === region} onClick={() => onRegion(item.id)}>{item.label}</button>)}
+    </div>}
+    <div className="market-labels"><span>标的 / 代码</span><span>周度走势</span><span>现价 / 周涨跌</span></div>
+    <div className="market-list">{rows.map(asset => {
+      const quote = game.market[asset.id]
+      const held = game.positions[asset.id]
+      const note = activeIntel(game, asset.id)
+      const change = weekMove(game, asset.id)
+      const data = game.dayOfWeek > 0 ? [...quote.history, quote.price].slice(-20) : quote.history
+      return <button className="market-row" key={asset.id} onClick={() => onTrade(asset.id)} aria-label={`交易 ${asset.name}`}>
+        <div className="asset-identity">
+          <strong>{asset.name}</strong>
+          <span className="asset-code">{asset.code}{held && <span className="held-tag">持仓</span>}</span>
+          <small>{asset.profile}</small>
+          {note?.badge && <span className={`intel-tag ${directionTone(note.direction)}`}>{note.badge}</span>}
+        </div>
+        <SparklineSvg data={data} color={`var(--${tone(change)})`} label={`${asset.name}周度走势`} />
+        <div className="asset-quote">
+          <strong key={`${bulletin?.id ?? 'open'}-${quote.price}`} className={quote.tickChange ? `flash-${tone(quote.tickChange)}` : ''}>{money(quote.price)}</strong>
+          <span className={tone(change)}>{percent(change)}</span>
+        </div>
+      </button>
+    })}</div>
+  </section>
 }

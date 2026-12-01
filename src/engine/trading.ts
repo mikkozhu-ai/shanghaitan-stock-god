@@ -1,70 +1,78 @@
-import type { Game, Outcome, StockId } from '../types/game'
+﻿
+import { assetById, assets, categoryById } from '../data/assets'
+import type { AssetId, Contributions, Game, Outcome } from '../types/game'
 import { round } from './market'
 
-export const INITIAL_CASH = 10000
-export const LOT_SIZE = 10
-export const fee = (gross: number) => gross > 0 ? Math.max(1, round(gross * .002)) : 0
+export const INITIAL_CASH = 100_000
+export const emptyContributions = (): Contributions => ({ stocks: 0, bonds: 0, commodities: 0, collectibles: 0 })
 export const amountValid = (value: number) => Number.isSafeInteger(value) && value > 0
-export const marketValue = (game: Game) => round((Object.keys(game.positions) as StockId[]).reduce(
-  (total, id) => total + (game.positions[id]?.shares ?? 0) * game.stocks[id].price, 0))
+export const ruleFor = (id: AssetId) => categoryById[assetById[id].category]
+export const holdingValue = (game: Game, id: AssetId) => round((game.positions[id]?.units ?? 0) * game.market[id].price)
+export const marketValue = (game: Game) => round(assets.reduce((total, asset) => total + holdingValue(game, asset.id), 0))
 export const equity = (game: Game) => round(game.cash + marketValue(game) - game.debt)
-export const borrowingLimit = (game: Game) => Math.floor(Math.max(0, equity(game) - game.debt))
-export const interestRate = (game: Game) => game.contacts.uncle >= 3 ? .01 : .015
+export const borrowingLimit = (game: Game) => round(Math.max(0, equity(game) - game.debt))
+export const interestRate = (game: Game) => game.contacts.laolu >= 3 ? .014 : .022
 export const marginWarning = (game: Game) => game.debt > 0 && equity(game) <= game.debt * .25
 
-export function quote(price: number, lots: number) {
-  const shares = amountValid(lots) ? lots * LOT_SIZE : 0
-  const gross = round(price * shares)
-  const commission = fee(gross)
-  return { shares, gross, commission, cost: round(gross + commission), proceeds: round(gross - commission) }
+export function quote(id: AssetId, price: number, lots: number) {
+  const rule = ruleFor(id)
+  const units = amountValid(lots) ? lots * rule.units : 0
+  const gross = round(price * units)
+  const commission = gross > 0 ? Math.max(rule.minimum, round(gross * rule.rate)) : 0
+  return { units, gross, commission, cost: round(gross + commission), proceeds: round(gross - commission) }
 }
 
-export function maxBuyLots(cash: number, price: number) {
-  let lots = Math.floor(cash / (price * LOT_SIZE))
-  // Price times a lot is at least ¥15; even for large accounts this estimate is within one lot.
-  lots = Math.min(lots, Math.floor(cash / (price * LOT_SIZE * 1.002)) + 1)
-  while (lots > 0 && quote(price, lots).cost > cash) lots--
+export function maxBuyLots(id: AssetId, cash: number, price: number) {
+  const { units, rate, minimum } = ruleFor(id)
+  const perLot = price * units
+  let lots = Math.max(0, Math.floor(Math.min((cash - minimum) / perLot, (cash + .005) / (perLot * (1 + rate))) + 1e-8))
+  while (lots > 0 && quote(id, price, lots).cost > cash) lots--
   return lots
 }
 
-export function trade(game: Game, id: StockId, side: 'buy' | 'sell', lots: number): Outcome {
-  if (!amountValid(lots)) return { game, message: '请输入正整数手数' }
-  const price = game.stocks[id].price
-  const held = game.positions[id] ?? { shares: 0, basis: 0 }
-  if (side === 'buy' && lots > maxBuyLots(game.cash, price)) return { game, message: '可用现金不足' }
-  if (side === 'sell' && lots > held.shares / LOT_SIZE) return { game, message: '可卖手数不足' }
-  const { shares, cost, proceeds } = quote(price, lots)
-  if (side === 'buy') {
-    return {
-      game: { ...game, cash: round(game.cash - cost), trades: game.trades + 1,
-        positions: { ...game.positions, [id]: { shares: held.shares + shares, basis: round(held.basis + cost) } } },
-      sound: 'buy', message: `买入成交 · ${lots} 手`,
-    }
-  }
-  const basis = round(held.basis * shares / held.shares)
-  const profit = round(proceeds - basis)
+export function trade(game: Game, id: AssetId, side: 'buy' | 'sell', lots: number): Outcome {
+  const rule = ruleFor(id)
+  if (!amountValid(lots)) return { game, message: `请输入正整数${rule.lot}数` }
+  const price = game.market[id].price
+  const held = game.positions[id] ?? { units: 0, basis: 0 }
+  if (side === 'buy' && lots > maxBuyLots(id, game.cash, price)) return { game, message: '可用现金不足' }
+  if (side === 'sell' && lots > held.units / rule.units) return { game, message: '可卖数量不足' }
+  const { units, cost, proceeds } = quote(id, price, lots)
+  const category = assetById[id].category
   const positions = { ...game.positions }
-  if (held.shares === shares) delete positions[id]
-  else positions[id] = { shares: held.shares - shares, basis: round(held.basis - basis) }
+  if (side === 'buy') {
+    positions[id] = { units: held.units + units, basis: round(held.basis + cost) }
+    return { game: { ...game, cash: round(game.cash - cost), positions, trades: game.trades + 1 },
+      sound: 'buy', message: `买入成交 · ${lots} ${rule.lot}` }
+  }
+  if (proceeds < 0 && game.cash + proceeds < 0) return { game, message: '可用现金不足以支付最低佣金' }
+  const basis = round(held.basis * units / held.units)
+  const profit = round(proceeds - basis)
+  if (held.units === units) delete positions[id]
+  else positions[id] = { units: held.units - units, basis: round(held.basis - basis) }
+  const achievements = id === 'crypto' && profit >= 5_000 && !game.achievements.includes('crypto')
+    ? [...game.achievements, 'crypto' as const] : game.achievements
+  return { game: { ...game, positions, achievements, cash: round(game.cash + proceeds), trades: game.trades + 1,
+    realized: { ...game.realized, [category]: round(game.realized[category] + profit) } },
+    sound: 'sell', message: `卖出成交 · ${lots} ${rule.lot}` }
+}
+
+export function settleFinancing(game: Game, operation: 'borrow' | 'repay', requested: number): Outcome {
+  const amount = round(requested)
+  const limit = operation === 'borrow' ? borrowingLimit(game) : Math.min(game.cash, game.debt)
+  if (!Number.isFinite(amount) || amount <= 0 || amount > limit) return { game, message: '金额无效或超过可用额度' }
+  const delta = operation === 'borrow' ? amount : -amount
   return {
-    game: { ...game, positions, cash: round(game.cash + proceeds), trades: game.trades + 1,
-      sales: game.sales + 1, wins: game.wins + Number(profit > 0), realized: round(game.realized + profit) },
-    sound: 'sell', message: `卖出成交 · 已实现 ${profit >= 0 ? '+' : '−'}¥${Math.abs(profit).toFixed(2)}`,
+    game: { ...game, cash: round(game.cash + delta), debt: round(game.debt + delta), usedLeverage: true },
+    sound: operation === 'borrow' ? 'buy' : 'sell', message: operation === 'borrow' ? '融资已到账' : '还款已入账',
   }
 }
 
-export function accrueInterest(game: Game): Game {
-  const interest = round(game.debt * interestRate(game))
-  const paid = Math.min(interest, game.cash)
-  return { ...game, cash: round(game.cash - paid), debt: round(game.debt + interest - paid) }
-}
-
-export function settleFinancing(game: Game, type: 'borrow' | 'repay', amount: number): Outcome {
-  if (!Number.isFinite(amount) || amount <= 0 || round(amount) !== amount) return { game, message: '请输入有效金额（最多两位小数）' }
-  if (type === 'borrow') {
-    if (amount > borrowingLimit(game)) return { game, message: '借款超过可借额度' }
-    return { game: { ...game, cash: round(game.cash + amount), debt: round(game.debt + amount), usedLeverage: true }, message: '配资已到账' }
+export function contribution(game: Game) {
+  const total = { ...game.realized, bonds: round(game.realized.bonds + game.coupons) }
+  for (const { id, category } of assets) {
+    const position = game.positions[id]
+    if (position) total[category] = round(total[category] + holdingValue(game, id) - position.basis)
   }
-  if (amount > Math.min(game.cash, game.debt)) return { game, message: '还款超过现金或负债余额' }
-  return { game: { ...game, cash: round(game.cash - amount), debt: round(game.debt - amount) }, message: '配资已归还' }
+  return total
 }
