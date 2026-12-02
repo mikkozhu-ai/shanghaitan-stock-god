@@ -10,3 +10,6 @@ export const change = (q: Quote) => (q.price / q.open - 1) * 100
 export const percent = (v: number) => (v > 0 ? '+' : '') + v.toFixed(2) + '%'
 export const tone = (v: number) => v > .000001 ? 'up' : v < -.000001 ? 'down' : 'flat'
 export const avatarPath = (id: string) => './art/avatar_' + id + '.png'
+
+const priceFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const quotePrice = (n: number) => '¥' + priceFormat.format(n)

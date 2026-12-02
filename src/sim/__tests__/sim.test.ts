@@ -1,402 +1,453 @@
 import { describe, expect, it } from 'vitest'
-import { assets, categories } from '../../content/assets'
+import { assets, sectors } from '../../content/assets'
 import { cards, type ItemId } from '../../content/cards'
-import { events } from '../../content/events'
-import { regimes } from '../../content/macro'
+import { roster, npcById } from '../../content/roster'
 import { origins, type OriginId } from '../../content/origins'
-import { createGame, rankings, reduceGame } from '../state'
-import { type Game, TICKS, assetById } from '../model'
-import { buyHome, checkMargins, closePosition, netWorth, sellHome, trade, sizes } from '../trading'
-import { projectBill, settleMonth } from '../billing'
-import { dateAt, generateMacro, TOTAL_WEEKS } from '../macro'
-import { nextMonth, prepareWeek, tickMarket } from '../market'
-import { collect, deck, evaluateHand, reveal, startHand, swap, type Suit } from '../poker'
-import { encounter, research, rest, useItem } from '../actions'
-import { loadArchive, recordGame, SAVE_KEY, saveArchive } from '../storage'
+import { equipment, places, services, statKeys } from '../../content/places'
+import { macroTemplates, industryTemplates, companyTemplates } from '../../content/worldEvents'
+import { createGame, reduceGame } from '../state'
+import { TICKS, MAX_CARDS, assetById, type Game } from '../model'
+import { maxEnergy, train, eligible, commission, swapCost, financeFactor, encounterChance, clueChance } from '../stats'
+import { strollPlace, interactNpc, visitCompany } from '../social'
+import { readMail, replyMail, unlock } from '../mail'
+import { eventsAt, eventDrift } from '../worldEvents'
+import { forecast, weekPlan } from '../prices'
+import { confirmStatement, nextMonth, openNextDay, tickMarket } from '../market'
+import { collect, startHand, swap, reveal, replaceCard, rewardPool, evaluateHand } from '../poker'
+import { discardCard, useItem } from '../actions'
+import { trade, buyHome, closePosition, netWorth, checkMargins } from '../trading'
+import { projectBill } from '../billing'
+import { loadArchive, recordGame, saveArchive, SAVE_KEY } from '../storage'
 
-const game = (seed = 41, origin: OriginId = 'coder') => createGame({ name:'阿申', age:25, origin, avatar:'female_pro' }, seed)
-const use = (g: Game, key: ItemId, id = 'cn1') => { g.inventory.push(key); useItem(g, g.inventory.length - 1, id) }
-const week = (g: Game) => { for (let i = 0; i < TICKS; i++) tickMarket(g) }
-const memory = () => {
-  const m = new Map<string,string>()
-  return { getItem: (k:string) => m.get(k) ?? null, setItem: (k:string,v:string) => { m.set(k,v) }, removeItem: (k:string) => { m.delete(k) } }
+const game = (seed = 41, origin: OriginId = 'coder') => createGame({ name: '阿申', age: 25, origin, avatar: 'coder' }, seed)
+function use(g: Game, card: ItemId, id = 'cn1') { g.inventory.push(card); useItem(g, g.inventory.length - 1, id) }
+function ticks(g: Game, count: number) {
+  for (let i = 0; i < count; i++) { tickMarket(g); if (g.pendingStatement) confirmStatement(g); else openNextDay(g) }
+}
+function store() {
+  const m = new Map<string, string>()
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) }, removeItem: (k: string) => { m.delete(k) } }
+}
+function resume(g: Game) {
+  const port = store()
+  expect(saveArchive(port, recordGame(loadArchive(), g))).toBe(true)
+  const loaded = loadArchive(port).game
+  expect(loaded).toBeTruthy()
+  return loaded!
+}
+function drawFull() {
+  const g = game()
+  g.inventory = ['eye', 'fee', 'shield']; startHand(g); reveal(g); collect(g, 0)
+  return g
 }
 
-describe('开盘与内容表', () => {
-  it('五分类数量、唯一代码、开盘全量报价', () => {
-    const g = game()
-    expect(Object.fromEntries(Object.keys(categories).map(k => [k,assets.filter(a => a.category === k).length])))
-      .toEqual({ cn:12, global:12, fi:12, comm:4, alt:12 })
-    expect(new Set(assets.map(a => a.code)).size).toBe(52)
-    expect(Object.keys(g.quotes)).toHaveLength(52)
-    for (const a of assets) expect(g.quotes[a.id].price).toBe(a.price)
+describe('内容与关系完整性', () => {
+  it('36位人物品阶、头像、焦点与独立被动完整', () => {
+    expect(['red', 'gold', 'purple', 'blue', 'normal'].map(t => roster.filter(n => n.tier === t).length)).toEqual([2, 4, 6, 12, 12])
+    expect(new Set(roster.map(n => n.passiveEffect)).size).toBe(36)
+    for (const n of roster) {
+      expect(n.portrait).toBe('./art/npcs/npc_' + n.id + '.png')
+      expect(n.focusStats.length).toBeGreaterThan(0); expect(n.focusStats.length).toBeLessThanOrEqual(2)
+      expect(places.some(p => p.id === n.encounterPlace)).toBe(true)
+    }
   })
-  it('资金充足时每一种标的均可在 W1 成交', () => {
+  it('52只标的均落入规范赛道并可找到联络人，主责映射双向一致', () => {
+    expect(new Set(assets.map(a => a.sector))).toEqual(new Set(sectors))
+    expect(assets.every(a => a.contactIds.length && a.contactIds.every(id => npcById[id]))).toBe(true)
+    const issuers = roster.filter(n => n.companyAssetId)
+    expect(issuers.length).toBeGreaterThan(20)
+    for (const n of issuers) expect(assetById[n.companyAssetId!].contactIds).toContain(n.id)
+    expect(assets.filter(a => a.category === 'alt').map(a => a.sector)).toEqual([
+      ...Array(4).fill('上海房产'), ...Array(4).fill('绝版卡牌'), ...Array(4).fill('高端画作')])
+  })
+  it('54张卡ID唯一，36张基础按6/7/7/7/5/4分层，18张联名双向映射', () => {
+    expect(new Set(cards.map(c => c.id)).size).toBe(54)
+    expect(cards).toHaveLength(54)
+    const base = cards.filter(c => !c.unlockNpcId)
+    expect([1, 2, 3, 4, 5, 6].map(t => base.filter(c => c.tier === t).length)).toEqual([6, 7, 7, 7, 5, 4])
+    expect(new Set(base.map(c => c.family))).toEqual(new Set(['insight', 'rule', 'social', 'market']))
+    for (const c of cards.filter(c => c.unlockNpcId)) expect(npcById[c.unlockNpcId!].unlockedCardId).toBe(c.id)
+    expect(roster.filter(n => n.unlockedCardId)).toHaveLength(18)
+  })
+  it.each(Object.keys(origins) as OriginId[])('%s 开局属性与两位普卡熟人、欢迎邮件精确对应', origin => {
+    const g = game(9, origin)
+    expect(g.stats).toEqual(origins[origin].stats)
+    expect(Object.keys(g.contacts)).toEqual(origins[origin].contacts)
+    expect(origins[origin].contacts.every(id => npcById[id].tier === 'normal')).toBe(true)
+    expect(g.inbox.filter(m => m.category === 'npc' && m.choices)).toHaveLength(2)
+    expect(g.energy).toBe(10 + Math.floor(g.stats.vitality / 10) + (g.contacts.n04 ? 1 : 0))
+  })
+  it('经验跨级累积，满级不再存留经验', () => {
+    const g = game()
+    train(g, { ability: 9 }); expect(g.stats.ability).toBe(42)
+    train(g, { ability: 24 }); expect([g.stats.ability, g.xp.ability]).toEqual([45, 3])
+    train(g, { ability: 5000 }); expect([g.stats.ability, g.xp.ability]).toEqual([100, 0])
+    expect(origins.coder.stats.ability).toBe(42)
+  })
+  it('五维联动费用、精力、偶遇与调研成功率', () => {
+    const g = game(), before = [commission(g), swapCost(g), financeFactor(g), maxEnergy(g), encounterChance(g), clueChance(g)]
+    for (const k of statKeys) g.stats[k] = 100
+    expect(commission(g)).toBeLessThan(before[0]); expect(swapCost(g)).toBeLessThan(before[1])
+    expect(financeFactor(g)).toBeLessThan(before[2]); expect(maxEnergy(g)).toBeGreaterThan(before[3])
+    expect(encounterChance(g)).toBeGreaterThan(before[4]); expect(clueChance(g)).toBeGreaterThan(before[5])
+  })
+  it('红卡同时检查身价与五维，固收承销人记忆历史持仓', () => {
+    const g = game(); g.cash = 4e7
+    expect(eligible(g, npcById.r01)).toBe(false)
+    g.stats.background = 80; expect(eligible(g, npcById.r01)).toBe(true)
+    g.stats.ability = 55; trade(g, 'fi1', 'long', 1, .1); closePosition(g, 'fi1')
+    expect(unlock(g, 'g04')).toBe(true)
+  })
+})
+
+describe('逛逛、调研与往来邮件', () => {
+  it('12件装备只可购买一次，持有加成及购买价进入账单', () => {
+    expect(equipment).toHaveLength(12)
+    for (const e of equipment) {
+      const g = game(), before = { ...g.stats }
+      strollPlace(g, 'mall', e.id)
+      expect(g.equipment).toEqual([e.id])
+      for (const k of statKeys) expect(g.stats[k]).toBe(before[k] + (e.bonus[k] ?? 0))
+      expect(g.ledger.equipment).toBe(origins.coder.cash - g.cash)
+      const cash = g.cash; strollPlace(g, 'mall', e.id); expect(g.cash).toBe(cash)
+    }
+  })
+  it('精力或现金不足、错误场所均不扣款也不推进随机流', () => {
+    const g = game(), rng = g.rng
+    strollPlace(g, 'tea', 'watch'); g.cash = 0; strollPlace(g, 'school', 'creditLab')
+    g.cash = 90000; g.energy = 0; strollPlace(g, 'gym', 'training')
+    expect([g.cash, g.rng, g.ledger.services]).toEqual([90000, rng, 0])
+    strollPlace(g, 'tea', 'meal'); expect(g.energy).toBe(maxEnergy(g))
+  })
+  it.each(places)('$name 可通过一次合法服务偶遇本场所新人并发欢迎函', place => {
+    const g = game(), old = new Set(Object.keys(g.contacts)), activity = services.find(s => s.placeId === place.id)!
+    for (let i = 0; i < 60 && Object.keys(g.contacts).length === old.size; i++) {
+      g.energy = maxEnergy(g); strollPlace(g, place.id, activity.id)
+    }
+    const id = Object.keys(g.contacts).find(id => !old.has(id))!
+    expect(npcById[id].encounterPlace).toBe(place.id)
+    expect(g.inbox.some(m => m.npcId === id && m.choices?.length)).toBe(true)
+  })
+  it('公司和人物须先解锁。两种互动都增长属性并兑现同一份预测', () => {
+    const g = game(), energy = g.energy, previous = g.lastClue
+    visitCompany(g, 'fi12'); interactNpc(g, 'b02', 1)
+    expect(g.lastClue).toEqual(previous); expect(g.energy).toBe(energy)
+    for (let i = 0; i < 200 && !g.contacts.b02; i++) { g.energy = maxEnergy(g); strollPlace(g, 'cafe', 'coffee') }
+    expect(g.contacts.b02).toBe(1)
+    const ability = g.stats.ability
+    interactNpc(g, 'b02', 1); visitCompany(g, 'fi12')
+    expect(g.stats.ability).toBeGreaterThan(ability); expect(g.contacts.b02).toBeGreaterThanOrEqual(3)
+    const c = g.lastClue!, price = g.quotes.fi12.price
+    expect(c.assetId).toBe('fi12'); expect(g.inbox.at(-1)?.clue).toEqual(c)
+    ticks(g, c.returns.length * TICKS)
+    expect(g.quotes.fi12.price / price - 1).toBeCloseTo(c.returns.at(-1)!, 10)
+  })
+  it('已读与回复独立，委托收益只到账一次，旧状态可重放', () => {
+    const g = game(); unlock(g, 'n02')
+    const m = g.inbox.at(-1)!, old = g.cash
+    readMail(g, m.id)
+    const paid = reduceGame(g, { type: 'REPLY_MAIL', mailId: m.id, choiceId: 'accept' })
+    expect(paid.cash).toBe(old + 1200); expect(g.cash).toBe(old)
+    expect(paid.inbox.at(-1)?.reply).toBe('accept'); expect(g.inbox.at(-1)?.reply).toBeUndefined()
+    replyMail(paid, m.id, 'study'); expect(paid.ledger.incidental).toBe(1200)
+  })
+  it('人物名片在达到门槛后可通过回复结识并注入专属牌', () => {
+    const g = game()
+    for (const k of statKeys) g.stats[k] = 60
+    use(g, 'intro')
+    const m = g.inbox.at(-1)!
+    expect(m.choices?.some(c => c.id === 'meet')).toBe(true)
+    replyMail(g, m.id, 'meet'); expect(g.contacts[m.npcId!]).toBe(1)
+    expect(rewardPool(g).every(c => !c.unlockNpcId || g.contacts[c.unlockNpcId])).toBe(true)
+  })
+})
+
+describe('市场时间线', () => {
+  it('模板满足规格，整局生成超过500个不重复的可兑现事件', () => {
+    expect(macroTemplates.length).toBeGreaterThanOrEqual(30); expect(industryTemplates.length).toBeGreaterThanOrEqual(35)
+    expect(companyTemplates.length).toBeGreaterThanOrEqual(20)
+    const events = Array.from({ length: 824 }, (_, i) => eventsAt(41, i)).flat()
+    expect(new Set(events.map(e => e.title)).size).toBe(events.length)
+    expect(events.length).toBeGreaterThan(500)
+    expect(new Set(events.map(e => e.layer))).toEqual(new Set(['macro', 'industry', 'company']))
+    expect(eventsAt(41, 30)).toEqual(eventsAt(41, 30)); expect(eventsAt(42, 30)).not.toEqual(eventsAt(41, 30))
+  })
+  it.each(['macro', 'industry', 'company'] as const)('%s 按范围注入逐跳价格，并附带市场邮件', layer => {
+    const g = game(), w = layer === 'industry' ? 1 : 0
+    ticks(g, w * TICKS)
+    const e = eventsAt(g.seed, w).find(e => e.layer === layer)!
+    let affected = 0
     for (const a of assets) {
-      const g = game()
-      g.cash = 1e8
-      if (a.down) { buyHome(g,a.id,false); expect(g.homes[a.id]).toBeDefined() }
-      else { trade(g,a.id,'long',1,1); expect(g.positions[a.id].qty).toBeGreaterThan(0) }
+      const q = g.quotes[a.id]
+      const without = weekPlan(g, a, w, q.price, eventsAt(g.seed, w).filter(x => x.layer !== layer))
+      const expected = eventDrift(e, a) / TICKS
+      expect(q.steps[0] - without.steps[0]).toBeCloseTo(expected, 10)
+      if (expected) affected++
     }
+    expect(affected).toBe(layer === 'macro' ? 52 : layer === 'company' ? 1 : assets.filter(a => a.sector === e.sector).length)
+    expect(g.inbox.some(m => m.title === e.title && m.category === 'market' && !m.read)).toBe(true)
   })
-  it('固收的十二种票息评级、房产与六档奖池完整', () => {
-    expect(assets.filter(a => a.category === 'fi').map(a => a.coupon)).toEqual([.022,.034,.04,.046,.054,.092,.052,.07,.088,.058,.095,.165])
-    expect(assets.filter(a => a.category === 'fi').every(a => a.rating && Number.isFinite(a.risk))).toBe(true)
-    expect(assets.filter(a => a.down)).toHaveLength(4)
-    expect(new Set(cards.map(c => c.id)).size).toBe(18)
-    for (let t = 1; t <= 6; t++) expect(cards.filter(c => c.tier === t)).toHaveLength(3)
-    expect(events.length).toBeGreaterThanOrEqual(16)
-  })
-  it('四大出身现金、风向和继承房产真实入账', () => {
-    for (const id of Object.keys(origins) as OriginId[]) {
-      const g = game(4,id), o = origins[id]
-      expect(g.cash).toBe(o.cash)
-      expect(Object.keys(g.homes)).toHaveLength(o.home ? 1 : 0)
-      expect(assets.some(a => a.category === o.wind && g.quotes[a.id].insight)).toBe(true)
-      expect(projectBill(g).salary).toBe(o.income)
+  it('违约冲击有确切周次，CLO雷达与十二周实际减记逐只相符', () => {
+    const g = game(1); g.script[0].regime = 1
+    use(g, 'clo')
+    const fi = assets.filter(a => a.coupon)
+    const predicted = Object.fromEntries(fi.map(a => [a.id, forecast(g, a.id, 12).defaults]))
+    expect(fi.every(a => g.quotes[a.id].insight.includes('减记'))).toBe(true)
+    const actual: Record<string, number[]> = Object.fromEntries(fi.map(a => [a.id, []]))
+    for (let i = 0; i < 12; i++) {
+      for (const a of fi) if (g.quotes[a.id].defaultLoss) actual[a.id].push(g.week)
+      ticks(g, TICKS)
     }
+    expect(actual).toEqual(predicted); expect(Object.values(actual).flat().length).toBeGreaterThan(0)
   })
 })
 
-describe('交易与月结', () => {
-  it.each([1,2,3] as const)('%ix 开多、保证金及完整平仓盈亏', lev => {
-    const g = game(), start = g.cash, q = g.quotes.cn1, price = q.price
-    const fee = origins.coder.fee
-    trade(g,'cn1','long',lev,.5)
-    const p = g.positions.cn1
-    expect(p.margin).toBeCloseTo(p.qty * price / lev)
-    expect(g.cash).toBeCloseTo(start - p.margin - p.qty * price * fee)
-    q.price *= 1.2
-    closePosition(g,'cn1')
-    expect(g.cash).toBeCloseTo(start + p.qty * (q.price - price - (q.price + price) * fee))
-    expect(g.positions.cn1).toBeUndefined()
+describe('牌桌与三槽回收', () => {
+  it('已结识人物才进入奖池，全部解锁正好54张', () => {
+    const g = game(); expect(rewardPool(g)).toHaveLength(36)
+    unlock(g, 'b02'); expect(rewardPool(g).map(c => c.id)).toContain('cloAudit')
+    expect(rewardPool(g)).toHaveLength(37)
+    for (const n of roster) g.contacts[n.id] = 1
+    expect(rewardPool(g)).toHaveLength(54)
   })
-  it.each([.8,1.2])('空单按价格倍数 %f 反向计盈亏', multiple => {
-    const g = game(), cash = g.cash, q = g.quotes.cn1
-    trade(g,'cn1','short',2,1)
-    const p = g.positions.cn1
-    q.price *= multiple
-    closePosition(g,'cn1')
-    expect(g.cash).toBeCloseTo(cash + (p.entry - q.price) * p.qty - (p.entry + q.price) * p.qty * origins.coder.fee)
-    expect(g.cash > cash).toBe(multiple < 1)
-  })
-  it.each(sizes)('快捷仓位 %f 计入佣金、保证金与整数单位', size => {
-    const g = game(), cash = g.cash
-    trade(g,'cn1','long',2,size)
-    expect(g.positions.cn1.qty).toBe(Math.floor(cash * size / (g.quotes.cn1.price * (.5 + origins.coder.fee))))
-    expect(g.cash).toBeGreaterThanOrEqual(-.000001)
-  })
-  it('同向加仓保留加权成本，反向委托与高杠杆藏品被拒绝', () => {
-    const g = game()
-    trade(g,'cn1','long',1,.25)
-    const first = g.positions.cn1
-    g.quotes.cn1.price *= 2
-    trade(g,'cn1','long',3,.5)
-    const p = g.positions.cn1
-    expect(p.entry * p.qty).toBeCloseTo(first.qty * first.entry + (p.qty - first.qty) * g.quotes.cn1.price)
-    const cash = g.cash
-    trade(g,'cn1','short',1,1)
-    trade(g,'al5','long',2,1)
-    expect(g.cash).toBe(cash)
-  })
-  it('风险线强平；本月护盾仅赔付一次', () => {
-    for (const insured of [true,false]) {
-      const g = game()
-      if (insured) use(g,'shield')
-      trade(g,'cn1','short',3,.5)
-      const p = g.positions.cn1, cash = g.cash
-      g.quotes.cn1.price *= 1.3
-      checkMargins(g)
-      expect(g.positions.cn1).toBeUndefined()
-      expect(g.perks.shield).toBeUndefined()
-      const fee = g.quotes.cn1.price * p.qty * origins.coder.fee
-      expect(g.cash).toBeCloseTo(cash + p.margin - fee - (insured ? 0 : p.qty * p.entry * .3))
-    }
-  })
-  it('固收按持仓市值派月息，借券空单补付票息', () => {
-    for (const side of ['long','short'] as const) {
-      const g = game()
-      trade(g,'fi2',side,1,.5)
-      const cash = g.cash
-      g.quotes.fi2.price = 106
-      settleMonth(g)
-      expect(g.bills[0].coupon).toBeCloseTo(g.positions.fi2.qty * 106 * .034 / 12 * (side === 'long' ? 1 : -1))
-      expect(g.cash).toBeCloseTo(cash + g.bills[0].net)
-    }
-  })
-  it('信用紧缩的折价与实际违约冲击，安全国债不减记', () => {
-    let impaired = 0
-    for (let seed = 1; seed <= 80; seed++) {
-      const g = game(seed), calm = game(seed)
-      g.script[0].regime = 1
-      calm.script[0].regime = 7
-      prepareWeek(g); prepareWeek(calm)
-      expect(g.quotes.fi1.defaultLoss).toBe(0)
-      if (!g.quotes.fi12.defaultLoss) continue
-      const start = g.quotes.fi12.price
-      week(g); week(calm)
-      expect(g.quotes.fi12.price).toBeLessThan(start * .94)
-      expect(g.quotes.fi12.price).toBeLessThan(calm.quotes.fi12.price)
-      expect(g.news.some(n => n.text.includes('CLO劣后权益 发生信用违约'))).toBe(true)
-      impaired++
-    }
-    expect(impaired).toBeGreaterThan(0)
-  })
-  it('非二代按揭首付、拆分月供、本金递减、减租、卖出结清', () => {
-    const g = game(), a = assetById.al1
-    g.cash = 500000
-    expect(projectBill(g).housing).toBe(origins.coder.rent)
-    buyHome(g,'al1',true)
-    const loan = g.homes.al1.loan
-    expect(loan).toBeCloseTo(840000)
-    expect(g.cash).toBeCloseTo(500000 - a.price * (.3 + origins.coder.fee))
-    const b = projectBill(g)
-    expect(b.housing).toBe(0)
-    expect(b.rent).toBe(a.rent)
-    expect(b.mortgage).toBeCloseTo(loan / 240 + loan * .003)
-    settleMonth(g)
-    expect(g.homes.al1.loan).toBeCloseTo(loan - b.principal)
-    const cash = g.cash
-    g.quotes.al1.price *= 1.1
-    sellHome(g,'al1')
-    expect(g.cash).toBeCloseTo(cash + g.quotes.al1.price * (1 - origins.coder.fee) - loan + b.principal)
-    expect(projectBill(g).housing).toBe(origins.coder.rent)
-  })
-  it('全款产权、资金不足与末期月供均正确', () => {
-    const g = game()
-    buyHome(g,'al2',true)
-    expect(g.homes.al2).toBeUndefined()
-    g.cash = 4e6
-    buyHome(g,'al2',false)
-    expect(g.homes.al2.loan).toBe(0)
-    expect(projectBill(g).mortgage).toBe(0)
-    g.homes.al2 = { basis:3200000, loan:10, principal:800 }
-    settleMonth(g)
-    expect(g.bills[0].principal).toBe(10)
-    expect(g.homes.al2.loan).toBe(0)
-  })
-})
-
-describe('三张牌桌与可持有道具', () => {
-  it.each([
-    { ranks:[2,5,9], tier:1 }, { ranks:[2,2,9], tier:2 }, { ranks:[14,2,3], tier:3 },
-    { ranks:[12,13,14], tier:3 }, { ranks:[14,2,9], tier:4, flush:true },
-    { ranks:[8,9,10], tier:5, flush:true }, { ranks:[8,8,8], tier:6 },
-  ])('牌型 $ranks / $tier', ({ranks,tier,flush}) => {
-    const suits: Suit[] = ['♠','♥','♦']
-    expect(evaluateHand(ranks.map((rank,i) => ({rank,suit:flush ? '♠' : suits[i]}))).tier).toBe(tier)
-  })
-  it.each(['coder','host'] as const)('%s 换牌消耗筹码、推进 RNG、弃牌不回牌堆', origin => {
-    const g = game(17,origin), before = g.rng
-    expect(deck()).toHaveLength(52)
-    startHand(g)
-    expect(g.energy).toBe(9)
-    expect(g.hands).toBe(2)
-    expect(g.rng).not.toBe(before)
-    const seen = [...g.table!.hand]
-    for (let i = 0; i < origins[origin].swaps; i++) {
-      const rng = g.rng
-      swap(g,0)
-      expect(g.rng).not.toBe(rng)
-      expect(seen).not.toContainEqual(g.table!.hand[0])
-      seen.push(g.table!.hand[0])
-    }
-    const final = JSON.stringify(g.table)
-    swap(g,1)
-    expect(JSON.stringify(g.table)).toBe(final)
-    expect(g.cash).toBe(origins[origin].cash - 200 * origins[origin].swaps)
-  })
-  it('按最终牌型三选一，入库时不执行卡效，八槽已满不开新桌', () => {
-    const g = game()
-    g.inventory = Array(7).fill('eye')
-    startHand(g); reveal(g)
-    const t = g.table!, tier = evaluateHand(t.hand).tier, cash = g.cash
+  it('三选一入空槽，不提前执行效果', () => {
+    const g = game(); startHand(g); reveal(g)
+    const t = g.table!, card = t.offers[1], cash = g.cash
     expect(new Set(t.offers).size).toBe(3)
-    expect(t.offers.every(id => cards.find(c => c.id === id)!.tier === tier)).toBe(true)
-    collect(g,1)
-    expect(g.inventory.at(-1)).toBe(t.offers[1])
-    expect(g.inventory).toHaveLength(8)
-    expect(g.cash).toBe(cash)
-    const energy = g.energy
-    startHand(g)
-    expect(g.table).toBeNull()
-    expect(g.energy).toBe(energy)
+    expect(t.offers.every(id => cards.find(c => c.id === id)?.tier === evaluateHand(t.hand).tier)).toBe(true)
+    collect(g, 1); expect(g.inventory).toEqual([card]); expect(g.collection).toEqual([card]); expect(g.cash).toBe(cash)
   })
-  it('天眼立即催化目标，价格预测与本周收盘一致', () => {
-    const g = game(), other = g.quotes.cn1.price, q = g.quotes.cn2, price = q.price
-    use(g,'eye','cn2')
-    expect(q.price).toBeCloseTo(price * 1.08)
-    expect(g.quotes.cn1.price).toBe(other)
-    expect(g.inventory).toHaveLength(0)
-    const predicted = parseFloat(q.insight.slice(3))
-    const base = q.price
-    week(g)
-    expect((q.price / base - 1) * 100).toBeCloseTo(predicted, 2)
+  it('满三张强制等待，替换指定旧卡，存盘恢复也只返还一次', () => {
+    const g = resume(drawFull()), newCard = g.pendingCard!, energy = g.energy
+    expect(reduceGame(g, { type: 'tick' })).toBe(g)
+    replaceCard(g, 5); expect(g.pendingCard).toBe(newCard)
+    replaceCard(g, 0); replaceCard(g, 0)
+    expect(g.inventory).toEqual([newCard, 'fee', 'shield']); expect(g.pendingCard).toBeNull()
+    expect(g.swapFuel).toBe(1); expect(g.energy).toBe(energy + 2); expect(MAX_CARDS).toBe(3)
   })
-  it('免佣券仅在成功成交时消耗，85 折只绑定所选标的', () => {
-    const g = game()
-    use(g,'fee'); use(g,'discount','cn2')
-    trade(g,'al12','long',1,1)
-    expect(g.perks.fee).toBeTruthy()
-    const cash = g.cash
-    trade(g,'cn1','long',1,.1)
-    expect(g.cash).toBeCloseTo(cash - g.positions.cn1.margin)
-    expect(g.perks.fee).toBeUndefined()
-    trade(g,'cn2','long',1,.25)
-    expect(g.positions.cn2.entry).toBeCloseTo(g.quotes.cn2.price * .85)
-    expect(g.perks.discount).toBeUndefined()
+  it('放弃新卡回收燃料，稀有返还精力且永不超过上限', () => {
+    const g = drawFull(), old = [...g.inventory]
+    g.pendingCard = 'eye'; g.energy = maxEnergy(g) - 1; replaceCard(g, null)
+    expect(g.swapFuel).toBe(1); expect(g.inventory).toEqual(old); expect(g.energy).toBe(maxEnergy(g))
   })
-  it.each([{ key:'double', lev:2, side:'long' },{ key:'triple', lev:3, side:'long' },{ key:'borrow', lev:1, side:'short' }] as const)
-    ('$key 仅免对应融资或融券本金的持有利息', ({key,lev,side}) => {
-      const g = game()
-      trade(g,'cn1',side,lev,.1)
-      const before = projectBill(g).interest
-      use(g,key)
-      trade(g,'cn1',side,lev,.25)
-      expect(projectBill(g).interest).toBeCloseTo(before)
-      expect(before).toBeGreaterThan(0)
-      expect(g.perks[key]).toBeUndefined()
-    })
-  it('CLO 排雷要求固收目标并读取真实减记安排', () => {
-    const g = game()
-    use(g,'credit','cn1')
-    expect(g.inventory).toEqual(['credit'])
-    g.quotes.fi12.defaultLoss = .25
-    useItem(g,0,'fi12')
-    expect(g.quotes.fi12.insight).toContain('减记 25%')
-    expect(g.inventory).toHaveLength(0)
+  it('主动弃牌按品阶回复，燃料可在零现金时增加一次免费换牌', () => {
+    const g = game(); g.inventory = ['fee', 'eye']; g.energy = 4
+    discardCard(g, 0); expect(g.energy).toBe(4); discardCard(g, 0); expect(g.energy).toBe(6)
+    g.cash = 0; startHand(g); const old = g.table!.hand[0]
+    swap(g, 0); expect(g.swapFuel).toBe(1); expect(g.cash).toBe(0); expect(g.table!.hand[0]).not.toEqual(old)
   })
-  it('半价藏品、首付直降与三档现金收益全部兑现', () => {
-    const g = game()
-    const cash = g.cash
-    for (const key of ['rebate','dividend','fortune'] as const) use(g,key)
-    expect(g.cash - cash).toBe(363000)
-    use(g,'half','al5'); trade(g,'al5','long',1,.1)
-    expect(g.positions.al5.entry).toBe(22500)
-    use(g,'down','al1'); buyHome(g,'al1',true)
-    expect(g.homes.al1.loan).toBeCloseTo(960000)
-  })
-  it('研报、行业雷达、宏观天眼与做空催化均对应实际标的或周期', () => {
-    const g = game()
-    use(g,'brief','cm1')
-    expect(g.quotes.cm1.insight).toMatch(/看[涨跌]/)
-    use(g,'radar','cm1')
-    expect(assets.filter(a => a.category === 'comm').every(a => g.quotes[a.id].insight)).toBe(true)
-    use(g,'cycle')
-    expect(g.notice).toContain(regimes[g.script[1].regime].name)
-    const price = g.quotes.cn1.price
-    use(g,'snipe')
-    expect(g.quotes.cn1.price).toBeCloseTo(price * .91)
-    g.energy = 4
-    use(g,'coffee')
-    expect(g.energy).toBe(7)
+  it('顺风牌运在两局的初始手牌和换牌后均保底，再开桌即耗尽', () => {
+    const g = game(); use(g, 'luck')
+    for (let i = 0; i < 2; i++) {
+      startHand(g); expect(evaluateHand(g.table!.hand).tier).toBeGreaterThanOrEqual(2)
+      const cash = g.cash; swap(g, 1); expect(g.cash).toBe(cash)
+      expect(evaluateHand(g.table!.hand).tier).toBeGreaterThanOrEqual(2); reveal(g); collect(g, 0)
+    }
+    startHand(g); expect(g.table!.lucky).toBe(false); expect(g.table!.freeSwaps).toBe(0)
   })
 })
 
-describe('养成、时钟与存档', () => {
-  it('意外事件入账、永久特质及精力门槛', () => {
-    const g = game()
-    encounter(g)
-    const e = events.find(e => g.notice.startsWith(e.title))!
-    expect(g.cash).toBe(origins.coder.cash + e.cash)
-    expect(g.energy).toBe(10)
-    if (e.trait) expect(g.traits).toContain(e.trait)
-    g.energy = 0
-    const rng = g.rng
-    encounter(g)
-    expect(g.rng).toBe(rng)
+describe('行动卡结算', () => {
+  it.each([['probe', 2, 1], ['chill', 2, -1], ['ignite', 2, 1], ['snipe', 2, -1], ['rally', 3, 1]] as const)
+    ('%s 在指定周数逐跳兑现且不影响其他标的', (key, duration, sign) => {
+      const g = game(), other = game()
+      if (sign < 0) trade(g, 'cn1', 'short', 1, .25)
+      use(g, key)
+      expect(g.quotes.cn1.price).toBe(other.quotes.cn1.price)
+      ticks(g, duration * TICKS); ticks(other, duration * TICKS)
+      const difference = (g.quotes.cn1.price / other.quotes.cn1.price - 1) * sign
+      expect(difference).toBeGreaterThan(key === 'rally' ? .16 : key === 'probe' || key === 'chill' ? .035 : .08)
+      expect(g.quotes.cn2.price).toBe(other.quotes.cn2.price)
+      expect(g.effects.some(e => e.id === key)).toBe(false)
+    })
+  it('联合举牌即刻拉升30%至45%，不能用于固收', () => {
+    const g = game(), p = g.quotes.cn1.price; use(g, 'takeover', 'fi3')
+    expect(g.inventory).toEqual(['takeover']); useItem(g, 0, 'cn1')
+    expect(g.quotes.cn1.price / p).toBeGreaterThanOrEqual(1.3); expect(g.quotes.cn1.price / p).toBeLessThanOrEqual(1.45)
   })
-  it('实地调研仅点亮当前市场的一到两个真实方向', () => {
-    const g = game()
-    research(g,'comm')
-    expect(g.energy).toBe(10)
-    const researched = assets.filter(a => a.category === 'comm' && g.quotes[a.id].insight)
-    expect([1,2]).toContain(researched.length)
-    expect(g.news.at(-1)?.text).toContain(researched[0].name)
+  it.each([['borrow', 1, 'short', 4], ['double', 2, 'short', 4], ['triple', 3, 'long', 6]] as const)
+    ('%s 单笔免息与其他批次隔离，到期恢复收费', (key, lev, side, weeks) => {
+      const g = game(); trade(g, 'cn1', side, lev, .1)
+      const first = projectBill(g).interest; use(g, key); trade(g, 'cn1', side, lev, .25)
+      expect(first).toBeGreaterThan(0); expect(projectBill(g).interest).toBeCloseTo(first)
+      expect(g.perks[key]).toBeUndefined()
+      ticks(g, weeks * TICKS)
+      const before = g.ledger.interest; tickMarket(g)
+      expect(g.ledger.interest - before).toBeGreaterThan(first / (4 * TICKS))
+    })
+  it('免佣只在成功建仓后扣除，免佣前的失败不消耗', () => {
+    const g = game(); use(g, 'fee'); trade(g, 'al12', 'long', 1, 1)
+    expect(g.perks.fee).toBeTruthy()
+    const before = g.cash; trade(g, 'cn1', 'long', 1, .5)
+    expect(g.cash).toBeCloseTo(before - g.positions.cn1.margin); expect(g.ledger.fees).toBe(0)
   })
-  it('每周休整恢复精力，永久成长影响后续账单或行动', () => {
-    const g = game()
-    for (let w = 0; w < 120; w++) {
-      g.energy = 1; rest(g); expect(g.energy).toBe(5)
-      const rng = g.rng
-      rest(g); expect(g.rng).toBe(rng)
-      week(g)
+  it.each([['put', .5], ['shield', 1]] as const)('%s 逐周补偿实际持仓损失，且不改变行情', (key, rate) => {
+    const g = game(); trade(g, 'cn1', 'long', 1, .25); use(g, key)
+    const cash = g.cash, p = g.positions.cn1, price = g.quotes.cn1.price
+    g.quotes.cn1.steps = Array(TICKS).fill(-.001); ticks(g, TICKS)
+    expect(g.cash - cash).toBeCloseTo((price - g.quotes.cn1.price) * p.qty * rate)
+    expect(g.ledger.trading).toBeCloseTo(g.cash - cash)
+  })
+  it('主力护盘只在四周窗口托底，随后可下跌', () => {
+    const g = game(); trade(g, 'cn1', 'long', 1, .1); use(g, 'floor')
+    for (let i = 0; i < 5; i++) {
+      const start = g.quotes.cn1.price
+      g.quotes.cn1.steps = Array(TICKS).fill(-.001); ticks(g, TICKS)
+      if (i < 4) expect(g.quotes.cn1.price).toBe(start)
+      else expect(g.quotes.cn1.price).toBeLessThan(start)
     }
-    expect(g.traits).toHaveLength(4)
-    expect(projectBill(g).living).toBeCloseTo(origins.coder.living * .88)
-    const before = g.energy
-    research(g,'fi')
-    expect(g.energy).toBe(before - 1)
   })
-  it('同 seed 可复现，每轮洗牌覆盖八种周期', () => {
-    const one = generateMacro(1)
-    expect(one).toEqual(generateMacro(1))
-    expect(one).not.toEqual(generateMacro(2))
-    expect(new Set(one.slice(0,8).map(p => p.regime)).size).toBe(8)
-    expect(one.reduce((s,p) => s + p.months,0)).toBe(206)
+  it('三倍超级杠杆放宽强平线且不保护普通账户', () => {
+    const g = game(), plain = game(); use(g, 'triple')
+    for (const account of [g, plain]) {
+      trade(account, 'cn1', 'long', 3, .25); account.quotes.cn1.price *= .72; checkMargins(account)
+    }
+    expect(g.positions.cn1).toBeDefined(); expect(plain.positions.cn1).toBeUndefined()
   })
-  it('部分周快进下月与逐跳推进完全一致、月底恢复精力和牌局', () => {
-    const g = game(), other = game()
-    for (const x of [g,other]) { x.energy = 1; x.hands = 0; tickMarket(x) }
+  it('强制反手对两腿免佣，保留已实现盈亏', () => {
+    const g = game(); trade(g, 'cn1', 'long', 2, .25); const old = g.positions.cn1, fees = g.ledger.fees
+    g.quotes.cn1.price *= 1.1; use(g, 'reverse')
+    expect(g.positions.cn1.side).toBe('short'); expect(g.positions.cn1.qty).toBe(old.qty)
+    expect(g.ledger.fees).toBe(fees); expect(g.ledger.trading).toBeCloseTo(old.entry * .1 * old.qty)
+  })
+  it('悔单只适用于浮亏，退回原始保证金与开仓费并留下四周预测', () => {
+    const g = game(), cash = g.cash; trade(g, 'cn1', 'short', 3, .5); use(g, 'rewind')
+    expect(g.inventory).toEqual(['rewind']); g.quotes.cn1.price *= 1.15; useItem(g, 0, 'cn1')
+    expect(g.positions.cn1).toBeUndefined(); expect(g.cash).toBeCloseTo(cash); expect(g.lastClue?.returns).toHaveLength(4)
+  })
+  it('85折直接成交，九折券绑定藏品，半价房产不足额可重试', () => {
+    const g = game(); use(g, 'discount')
+    expect(g.positions.cn1.entry).toBeCloseTo(g.quotes.cn1.price * .85)
+    use(g, 'artDiscount', 'al5'); g.cash = 5e6; trade(g, 'al5', 'long', 1, .25)
+    expect(g.positions.al5.entry).toBeCloseTo(g.quotes.al5.price * .9)
+    g.cash = 2e5; use(g, 'half', 'al1'); expect(g.inventory).toEqual(['half'])
+    g.cash = 2e6; useItem(g, 0, 'al1'); expect(g.homes.al1.basis).toBe(600000)
+  })
+  it('首付直降只在目标按揭兑现，并免交割费用', () => {
+    const g = game(); g.cash = 5e5; use(g, 'down', 'al1'); buyHome(g, 'al1', true)
+    expect(g.homes.al1.loan).toBeCloseTo(960000); expect(g.cash).toBeCloseTo(260000); expect(g.ledger.fees).toBe(0)
+  })
+  it('固收包销抵消已安排的违约冲击并支付两倍票息', () => {
+    const g = game(), other = game(); trade(g, 'fi12', 'long', 1, .25)
+    const coupon = projectBill(g).coupon; use(g, 'coupon', 'fi12'); expect(projectBill(g).coupon).toBeCloseTo(2 * coupon)
+    for (const account of [g, other]) { account.quotes.fi12.defaultLoss = .3; ticks(account, TICKS) }
+    expect(g.quotes.fi12.price).toBeGreaterThan(other.quotes.fi12.price * 1.35)
+  })
+  it('短线研报与天眼区间对应实际收盘，雷达仅标出页签两端', () => {
+    const g = game(); use(g, 'brief'); expect(g.lastClue?.returns).toHaveLength(2)
+    use(g, 'eye'); const c = g.lastClue!, price = g.quotes.cn1.price
+    use(g, 'radar'); expect(Object.values(g.insights).filter(s => /^(领涨|承压)/.test(s.text))).toHaveLength(4)
+    for (const r of c.returns) { ticks(g, TICKS); expect(g.quotes.cn1.price / price - 1).toBeCloseTo(r, 10) }
+  })
+  it('宏观天眼提供周期起止与强弱类目，私信可回复获取预测', () => {
+    const g = game(); use(g, 'cycle'); expect(g.inbox.at(-1)?.body).toMatch(/领涨.+承压.+至/)
+    use(g, 'letter'); const m = g.inbox.at(-1)!
+    expect(['purple', 'gold']).toContain(npcById[m.npcId!].tier); replyMail(g, m.id, 'intel'); expect(g.lastClue).toBeTruthy()
+  })
+  it('精力、名望、现金与经常性支出卡入账', () => {
+    const g = game(); g.energy = 0; use(g, 'coffee'); expect(g.energy).toBe(4)
+    use(g, 'rebate'); use(g, 'dividend'); use(g, 'fortune'); use(g, 'notes')
+    expect(g.ledger.incidental).toBe(565000); expect(g.stats.ability).toBe(origins.coder.stats.ability + 21)
+    expect(npcById[g.inbox.at(-1)!.npcId!].tier).toBe('red')
+    const living = projectBill(g).living; use(g, 'frugal'); nextMonth(g)
+    expect(g.pendingStatement!.living).toBeCloseTo(living * .7); confirmStatement(g); expect(projectBill(g).living).toBe(living)
+  })
+})
+
+describe('月末与存档边界', () => {
+  it('账单收支逐项对账，已发生的转账不重复扣收，点击确认才归档', () => {
+    let g = game(); const starting = g.cash
+    use(g, 'rebate'); strollPlace(g, 'mall', 'suit'); strollPlace(g, 'school', 'creditLab')
+    trade(g, 'cn1', 'long', 2, .25); const position = g.positions.cn1
+    tickMarket(g); const realized = (g.quotes.cn1.price - position.entry) * position.qty; closePosition(g, 'cn1')
+    const fees = g.ledger.fees, gear = g.ledger.equipment
     nextMonth(g)
-    while (other.week < 4) tickMarket(other)
-    expect(g).toEqual(other)
-    expect(g.energy).toBe(5)
-    expect(g.hands).toBe(3)
+    const b = g.pendingStatement!, sum = (o: Record<string, number>) => Object.values(o).reduce((v, n) => v + n, 0)
+    expect(b.income).toEqual({ salary: 18500, rent: 0, coupon: 0, trading: realized, incidental: 15000 })
+    expect(b.expenses).toMatchObject({ living: 4500, housing: 3800, mortgage: 0, services: 1800, equipment: gear, poker: 0, fees })
+    expect(b.expenses.interest).toBeGreaterThan(0)
+    expect(b.netCashFlow).toBeCloseTo(sum(b.income) - sum(b.expenses)); expect(g.cash - starting).toBeCloseTo(b.netCashFlow)
+    expect(b.netWorthChange).toBeCloseTo(netWorth(g) - g.startingWorth)
+    for (const k of statKeys) expect(b.statGrowth[k]).toBe(g.stats[k] - origins.coder.stats[k])
+    expect(g.bills).toHaveLength(0); expect(reduceGame(g, { type: 'tick' })).toBe(g)
+    g = resume(g); confirmStatement(g); confirmStatement(g)
+    expect(g.week).toBe(4); expect(g.bills).toEqual([b]); expect(g.inbox.filter(m => m.category === 'bill').map(m => m.statement)).toEqual([b])
   })
-  it('824 周无非有限报价与账户数值，206 次月结，17 次跨年且终局不可推进', () => {
-    const g = game(79,'heir')
-    trade(g,'fi12','long',3,.25); trade(g,'cm4','short',3,.1)
-    expect(dateAt(g.week)).toEqual({ year:2008, month:11, w:1 })
-    for (let w = 0; w < TOTAL_WEEKS; w++) {
-      expect(g.week).toBe(w)
-      week(g)
-      expect(Object.values(g.quotes).every(q => q.price > 0 && Number.isFinite(q.price))).toBe(true)
+  it('旧键保留历史纪录，新键保存进度与随机序列后才清理旧档', () => {
+    const port = store(), g = game()
+    expect(SAVE_KEY).toBe('shanghaitan-v2-core')
+    port.setItem('shanghaitan-landscape-v4', JSON.stringify({ version: 4, history: [{ id: 'v4-7', name: '申', worth: 7, title: '沪上小散' }] }))
+    const loaded = loadArchive(port); expect(loaded.history).toHaveLength(1); expect(port.getItem('shanghaitan-landscape-v4')).toBeNull()
+    use(g, 'chip'); startHand(g); const restored = resume(g)
+    swap(g, 0); swap(restored, 0); expect(restored).toEqual(g)
+  })
+  it('824周逐跳推进，206张账单归档，同一终局读档后所有账户数字有限', () => {
+    const g = game(204, 'heir'); trade(g, 'fi12', 'long', 3, .25); trade(g, 'cm4', 'short', 2, .25)
+    for (let w = 0; w < 824; w++) {
+      expect(g.week).toBe(w); ticks(g, TICKS)
+      expect(Object.values(g.quotes).every(q => Number.isFinite(q.price) && q.price > 0)).toBe(true)
       expect(Number.isFinite(netWorth(g))).toBe(true)
     }
-    expect(g.bills).toHaveLength(206)
-    expect(g.bills.every(b => Object.values(b).every(Number.isFinite))).toBe(true)
-    expect(g.person.age).toBe(42)
-    expect(dateAt(g.week)).toEqual({ year:2025, month:12, w:4 })
-    expect(g.ended).toBe(true)
-    expect(rankings).toHaveLength(6)
-    expect(reduceGame(g,{ type:'month' })).toBe(g)
-    const a = recordGame(loadArchive(),g)
-    expect(recordGame(a,g).history).toHaveLength(1)
+    expect(g.ended).toBe(true); expect(g.bills.length).toBe(206)
+    expect(g.inbox.filter(m => m.category === 'bill')).toHaveLength(206)
+    expect(JSON.stringify(g, (_k, v) => { if (typeof v === 'number' && !Number.isFinite(v)) throw Error('非有限数值'); return v })).toBeTruthy()
+    expect(resume(g)).toEqual(g)
   })
-  it('v4 完整保存牌桌与 RNG，恢复后换牌结果不变，旧档历史去重保留', () => {
-    const m = memory(), g = game()
-    startHand(g)
-    const a = recordGame(loadArchive(),g)
-    expect(saveArchive(m,a)).toBe(true)
-    const old = 'shanghaitan-pixel-v3'
-    m.setItem(old, JSON.stringify({ archive:{ history:[{ id:'legacy', ending:'elite', equity:480000 }] } }))
-    const loaded = loadArchive(m)
-    expect(loaded.game).toEqual(g)
-    expect(loaded.history[0].worth).toBe(480000)
-    expect(m.getItem(old)).toBeNull()
-    expect(loadArchive(m).history).toHaveLength(1)
-    swap(g,1); swap(loaded.game!,1)
-    expect(loaded.game).toEqual(g)
+})
+
+describe('联名卡的专属交割与情报', () => {
+  it.each([
+    ['familyCheque', 'al2'], ['auctionHome', 'al1'], ['authenticSeal', 'al9'], ['distressedDebt', 'fi6'],
+  ] as const)('%s 按约定折扣和贷款条款完成交割', (card, id) => {
+    const g = game(); g.cash = 1e7; use(g, card, id)
+    if (card === 'familyCheque' || card === 'auctionHome') {
+      buyHome(g, id, true)
+      const h = g.homes[id]
+      if (card === 'familyCheque') {
+        expect(h.loan).toBeCloseTo(assetById[id].price * .8); expect(projectBill(g).mortgage).toBeCloseTo(h.principal)
+      } else expect(h.basis).toBeCloseTo(assetById[id].price * .8)
+    } else {
+      expect(g.positions[id].qty).toBe(1)
+      expect(g.positions[id].entry).toBeCloseTo(assetById[id].price * (card === 'authenticSeal' ? .8 : .75))
+      if (card === 'distressedDebt') expect(g.insights[id].text).toMatch(/减记/)
+    }
   })
-  it('坏档仍可开局，存储故障不阻塞模拟', () => {
-    const m = memory()
-    m.setItem(SAVE_KEY,'{')
-    expect(loadArchive(m).game).toBeNull()
-    const g = game()
-    delete g.quotes.fi12
-    saveArchive(m, recordGame(loadArchive(),g))
-    expect(loadArchive(m).game).toBeNull()
-    expect(saveArchive(undefined,loadArchive())).toBe(false)
+  it.each([
+    ['blockDesk', 'cn1'], ['shortList', 'cn1'], ['oilDesk', 'cm2'], ['waferOrder', 'cn5'], ['freightBook', 'cn8'], ['trialReadout', 'gl8'],
+  ] as const)('%s 定向干预实际价格并兑现附加权益', (card, id) => {
+    const g = game(), control = game(); use(g, card, id)
+    if (card === 'shortList') expect(g.perks.borrow).toBe(id)
+    if (card === 'trialReadout' || card === 'blockDesk') expect(g.lastClue?.assetId).toBe(id)
+    ticks(g, 2 * TICKS); ticks(control, 2 * TICKS)
+    expect((g.quotes[id].price - control.quotes[id].price) * (card === 'shortList' ? -1 : 1)).toBeGreaterThan(0)
+    expect(g.quotes.al3.price).toBe(control.quotes.al3.price)
   })
-  it('状态机不修改前态，开桌后不会因时钟或重复命令丢牌', () => {
-    const g = game(), snapshot = JSON.stringify(g)
-    const next = reduceGame(g,{ type:'month' })
-    expect(next.week).toBe(4)
-    expect(JSON.stringify(g)).toBe(snapshot)
-    const poker = reduceGame(next,{ type:'deal' })
-    expect(reduceGame(poker,{ type:'month' })).toBe(poker)
-    const swapped = reduceGame(poker,{ type:'swap',index:1 })
-    expect(swapped.table?.hand).not.toEqual(poker.table?.hand)
+  it.each([
+    ['earningsCall', 'gl1'], ['cloAudit', 'fi12'], ['channelCheck', 'cn1'], ['fabSchedule', 'cn5'],
+  ] as const)('%s 精准覆盖专属赛道', (card, id) => {
+    const g = game(); use(g, card)
+    expect(g.insights[id].until).toBe((card === 'cloAudit' ? 12 : 4) * TICKS)
+    expect(g.insights.al4).toBeUndefined()
+    if (card === 'channelCheck') expect(g.stats.charm).toBe(origins.coder.stats.charm + 2)
+  })
+  it('宏观预案披露真实后续事件，承销团保函同时覆盖利息与信用保障', () => {
+    const g = game(); use(g, 'policyMemo')
+    const future = eventsAt(g.seed, 2).find(e => e.layer === 'macro')!
+    expect(g.inbox.at(-1)?.body).toContain(future.title)
+    trade(g, 'fi12', 'long', 1, .25); const base = projectBill(g).coupon; use(g, 'creditLine', 'fi12')
+    expect(g.insights.fi12.text).toContain('减记'); expect(projectBill(g).coupon).toBeCloseTo(2 * base)
+  })
+  it('私行协议收益与藏品借展按实际余额及数量入账', () => {
+    const g = game(), cash = g.cash; use(g, 'privateDeposit')
+    expect(g.cash).toBe(cash * 1.01); expect(g.stats.wealth).toBe(origins.coder.stats.wealth + 2)
+    use(g, 'cardExhibit', 'al5'); expect(g.inventory).toEqual(['cardExhibit'])
+    trade(g, 'al5', 'long', 1, 1); const value = g.positions.al5.qty * g.quotes.al5.price
+    useItem(g, 0, 'al5'); expect(g.ledger.incidental).toBeCloseTo(cash * .01 + value * .02)
+  })
+  it('全账户四周护盾覆盖开局继承的房产', () => {
+    const g = game(7, 'heir'), cash = g.cash, price = g.quotes.al1.price
+    use(g, 'shield'); g.quotes.al1.steps = Array(TICKS).fill(-.00075); ticks(g, TICKS)
+    expect(g.cash - cash).toBeCloseTo(price - g.quotes.al1.price)
+    expect(g.ledger.trading).toBeGreaterThan(0)
   })
 })

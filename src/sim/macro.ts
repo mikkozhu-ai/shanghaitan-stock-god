@@ -1,3 +1,5 @@
+import { dateAt } from './calendar'
+export { dateAt, calendarAt } from './calendar'
 import { regimes } from '../content/macro'
 import { sequence } from './rng'
 export const TOTAL_MONTHS = 206
@@ -25,10 +27,6 @@ export function generateMacro(seed: number): Period[] {
 }
 export function periodAt(script: Period[], week: number) {
   return script.find(p => week < (p.start + p.months) * 4)!
-}
-export function dateAt(week: number) {
-  const absolute = 2008 * 12 + 10 + Math.floor(week / 4)
-  return { year: Math.floor(absolute / 12), month: absolute % 12 + 1, w: week % 4 + 1 }
 }
 export function stamp(week: number) {
   const { year, month, w } = dateAt(week)

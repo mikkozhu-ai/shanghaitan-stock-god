@@ -9,15 +9,13 @@ function random() {
   return seed / 4294967296;
 }
 const pick = list => list[Math.floor(random() * list.length)];
-const volumeFor = change => Math.round(30 + 900 * Math.abs(change) + random() * 160);
 const quotes = labAssets.map(([market, code, name, sector, close, vol]) => {
-  const history = [close], volume = [0];
+  const history = [close];
   for (let n = 1; n < 48; n++) {
     const step = random() - .5;
     history.push(history[n - 1] * (1 + step * vol * .6));
-    volume.push(volumeFor(step));
   }
-  return { market, code, name, sector, close, vol, history, volume, price: history.at(-1),
+  return { market, code, name, sector, close, vol, history, price: history.at(-1),
     next: Array.from({ length: 3 }, () => random() - .5), shield: 0 };
 });
 const inventory = Object.fromEntries(items.map(item => [item.id, 1]));
@@ -75,7 +73,7 @@ function drawChart(canvas, q, detailed, colors) {
   const low = Math.min(...series), high = Math.max(...series);
   const axis = detailed && width > 185 ? 48 : 0;
   const right = width - axis - 3, top = detailed ? 7 : 3;
-  const bottom = Math.max(top + 1, height * (detailed ? .76 : .92) - 2);
+  const bottom = Math.max(top + 1, height * .92 - 2);
   const x = i => 2 + i / (series.length - 1) * (right - 2);
   const y = p => bottom - (p - low) / (high - low || 1) * (bottom - top);
   const color = colors[direction(pct(q))];
@@ -94,14 +92,6 @@ function drawChart(canvas, q, detailed, colors) {
       ctx.fillText(price(high), right + 4, top + 4);
       if (bottom - top > 15) ctx.fillText(price(low), right + 4, bottom + 2);
     }
-    const peak = Math.max(...q.volume, 1);
-    q.volume.forEach((volume, i) => {
-      ctx.fillStyle = series[i] >= series[i - 1] ? colors.up : colors.down;
-      ctx.globalAlpha = .55;
-      const bar = Math.max(1, volume / peak * height * .17);
-      ctx.fillRect(x(i), height - bar, Math.max(1, right / series.length - 1), bar);
-    });
-    ctx.globalAlpha = 1;
   }
   ctx.beginPath();
   series.forEach((p, i) => i ? ctx.lineTo(x(i), y(p)) : ctx.moveTo(x(i), y(p)));
@@ -150,10 +140,6 @@ function renderMarket() {
   write('price', price(q.price)); $('price').title = q.price.toFixed(2);
   write('change', signed(n)); $('price').className = $('change').className = direction(n);
   write('clock', clock(seconds));
-  const gains = q.history.slice(1).filter((v, i) => v > q.history[i]).length;
-  $('pressure').style.width = (100 * gains / (q.history.length - 1)) + '%';
-  const spread = Math.max(.01, q.price * .00015);
-  write('bid', (q.price - spread).toFixed(2)); write('ask', (q.price + spread).toFixed(2));
   write('chartSpan', clock(seconds - q.history.length + 1) + ' – ' + clock(seconds));
   drawChart($('chart'), q, true, colors);
   renderAccount();
@@ -169,15 +155,13 @@ function renderAccount() {
   $('pnl').className = direction(gain); $('flat').disabled = !p;
   write('energy', energy + '/24'); $('energyFill').style.width = (energy / 24 * 100) + '%';
 }
-function recordPrice(q, next, volume) {
+function recordPrice(q, next, newBar = false) {
   q.price = Math.max(.02, next);
-  if (volume !== undefined) {
+  if (newBar) {
     q.history.shift(); q.history.push(q.price);
-    q.volume.shift(); q.volume.push(volume);
   } else {
     // An action card trades in the current second, between natural ticks.
     q.history[q.history.length - 1] = q.price;
-    q.volume[q.volume.length - 1] += volumeFor(1);
   }
   const p = positions.get(q);
   if (p && p.margin + pnl(q, p) <= 0) {
@@ -349,7 +333,7 @@ setInterval(() => {
   for (const q of quotes) {
     let step = q.next.shift(); q.next.push(random() - .5);
     if (q.shield > 0) { step = Math.max(0, step); q.shield--; }
-    recordPrice(q, q.price * (1 + step * q.vol * .6), volumeFor(step));
+    recordPrice(q, q.price * (1 + step * q.vol * .6), true);
   }
   renderMarket();
 }, 1000);

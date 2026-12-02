@@ -1,56 +1,85 @@
-import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, it, expect } from 'vitest'
+import { renderToStaticMarkup as render } from 'react-dom/server'
+import { existsSync } from 'node:fs'
+import { describe,it,expect } from 'vitest'
 import { assets, type Category } from '../../content/assets'
-import { cards } from '../../content/cards'
-import { createGame } from '../../sim/state'
-import { recordGame, loadArchive } from '../../sim/storage'
+import { portraits } from '../../content/origins'
+import { roster } from '../../content/roster'
+import { scenes } from '../../content/scenes'
+import { nextMonth } from '../../sim/market'
+import { createGame,reduceGame } from '../../sim/state'
+import { itemById } from '../../sim/model'
+import { loadArchive,recordGame } from '../../sim/storage'
+import { startHand,reveal } from '../../sim/poker'
 import { Entry } from '../Entry'
-import { Ending, PokerTable } from '../Files'
-import { startHand, reveal } from '../../sim/poker'
-import { RightMarketGrid, LeftTradingDesk, BottomLordDock, TopBar } from '../Workspace'
+import { Ending,PokerTable } from '../Files'
+import { TopBar,RightMarketGrid,LeftTradingDesk,BottomLordDock } from '../Workspace'
+import { Actions,Stroll,RevealNpc } from '../SocialPanels'
+import { Mailbox } from '../Mailbox'
+import { Profile } from '../Profile'
+import { MonthlyDialog } from '../Statement'
+import { CardDialog,ReplaceDialog } from '../CardDialogs'
 
-const game = () => createGame({ name:'林澄', age:26, origin:'broker', avatar:'female_pro' }, 304)
-const noop = () => {}
-describe('横屏界面渲染', () => {
-  it.each(['cn','global','fi','comm','alt'] as Category[])('%s 同一盘面渲染全部报价、代码与走势图', category => {
-    const list = assets.filter(a => a.category === category)
-    const html = renderToStaticMarkup(<RightMarketGrid g={game()} asset={list[0]} select={noop} open={noop}/>)
-    expect(html.match(/class="quote"/g)).toHaveLength(category === 'comm' ? 4 : 12)
-    expect(html.match(/class="chart sparkline"/g)).toHaveLength(list.length)
-    for (const a of list) { expect(html).toContain(a.name); expect(html).toContain(a.code) }
-    expect(html.includes('quotes four')).toBe(category === 'comm')
+const game=()=>createGame({name:'林澄',age:26,origin:'broker',avatar:'female_pro'},304)
+const noop=()=>{}
+const clean=(html:string)=>expect(html).not.toMatch(/买一|卖一|成交量|7×24/)
+describe('暗金热力矩阵工作区',()=>{
+  it.each(['cn','global','fi','comm','alt'] as Category[])('%s 一屏完整展示当日行情',category=>{
+    const list=assets.filter(a=>a.category===category),g=reduceGame(game(),{type:'tick'})
+    const html=render(<RightMarketGrid g={g} asset={list[0]} select={noop}/>)
+    expect(html.match(/class="quote"/g)).toHaveLength(list.length)
+    expect(html.includes('quotes four')).toBe(category==='comm')
+    for(const a of list){expect(html).toContain(a.name); expect(html).toContain(((g.quotes[a.id].price/g.quotes[a.id].open-1)*100).toFixed(2)+'%')}
+    expect(html).toContain('background-color:rgb');clean(html)
   })
-  it('交易台随标的切换固收评级与房产交割指令', () => {
-    const render = (id: string) => renderToStaticMarkup(<LeftTradingDesk g={game()} a={assets.find(a => a.id === id)!}
-      size={.25} setSize={noop} lev={3} setLev={noop} send={noop} open={noop}/>)
-    const fi = render('fi12')
-    for (const text of ['16.50%','Equity','做多买入','融券做空','一键平仓','使用行动卡']) expect(fi).toContain(text)
-    const home = render('al1')
-    for (const text of ['按揭首付','全款买入','卖出结清']) expect(home).toContain(text)
-    expect(home).not.toContain('融券做空')
+  it.each(['fi12','al1','al5'])('%s 分时台展示对应的交易指令与昨收基线',id=>{
+    const a=assets.find(a=>a.id===id)!, html=render(<LeftTradingDesk g={game()} a={a} send={noop} open={noop}/>)
+    for(const s of a.down?['按揭首付','全款买入','卖出结清','月租']:['做多','做空','3x','确认下单','全仓'])expect(html).toContain(s)
+    if(id==='fi12')expect(html).toContain('16.50%')
+    expect(html).toContain('chart-basis');clean(html)
   })
-  it('满栏八张卡与主公四行动可同时呈现', () => {
-    const g = game()
-    g.inventory = cards.slice(0,8).map(c => c.id)
-    const html = renderToStaticMarkup(<BottomLordDock g={g} a={assets[0]} send={noop} open={noop} event={noop}/>)
-    expect(html.match(/class="slot filled"/g)).toHaveLength(8)
-    for (const text of ['扎金花抽卡','意外事件','外出调研','休整进修','林澄']) expect(html).toContain(text)
+  it('开屏、盘中、退休标题一致，雷达、头像与 47 张本地素材完整',()=>{
+    const g=reduceGame(game(),{type:'tick'}),archive=recordGame(loadArchive(),g)
+    const entry=render(<Entry archive={archive} enter={noop} resume={noop}/>)
+    const top=render(<TopBar g={g} speed={1} setSpeed={noop} paused={false} pause={noop} send={noop} open={noop} music={false} sound={noop}/>)
+    for(const html of [entry,top,render(<Ending g={g} home={noop}/>)])expect(html).toContain('<h1>上海滩股神</h1>')
+    for(const s of ['五维雷达','继续存档','scene_bund_road.png','npc_n03','npc_n04'])expect(entry).toContain(s)
+    for(const s of ['2008.11.03 周一 09:45','1x','2x','4x','下日','月底','退休','BGM'])expect(top).toContain(s)
+    const paths=[...portraits.map(p=>'./art/avatar_'+p.id+'.png'),...Object.values(scenes).map(s=>s.src),...roster.map(n=>n.portrait)]
+    expect(new Set(paths).size).toBe(47);expect(paths.every(p=>existsSync('public/'+p))).toBe(true)
   })
-  it('开屏、顶栏、终刊标题一致，开屏装载七张相对路径美术', () => {
-    const g = game(), archive = recordGame(loadArchive(),g)
-    const entry = renderToStaticMarkup(<Entry archive={archive} enter={noop} resume={noop}/>)
-    const top = renderToStaticMarkup(<TopBar g={g} speed={1} setSpeed={noop} paused={false} pause={noop} send={noop} open={noop} music={false} sound={noop}/>)
-    const ending = renderToStaticMarkup(<Ending g={g} home={noop}/>)
-    for (const html of [entry,top,ending]) expect(html).toContain('<h1>上海滩股神</h1>')
-    expect(entry.match(/<img[^>]*src="\.\/art\/[^"]+\.png"/g)).toHaveLength(7)
-    expect(entry).toContain('继续存档')
+  it('主公五钮、燃料、未读数与三个卡槽',()=>{
+    const g=game();g.inventory=['eye','shield','fee']
+    const html=render(<BottomLordDock g={g} send={noop} open={noop} card={noop}/>)
+    for(const s of ['牌局','行动','逛逛','邮箱','人物','unread','精力','林澄'])expect(html).toContain(s)
+    expect(html.match(/class="slot"/g)).toHaveLength(3)
   })
-  it('牌桌封盘前展示换牌，封盘后展示本手的三个实际奖项', () => {
-    const g = game()
-    startHand(g)
-    expect(renderToStaticMarkup(<PokerTable g={g} send={noop}/>)).toContain('定牌选奖')
+  it('逛逛、品阶揭晓、双线行动、邮箱与五维档案',()=>{
+    const g=game(),props={g,send:noop,close:noop}
+    const views=[
+      [render(<Stroll {...props}/>),'高级商场','前滩滨江健身会所','定制西装'],
+      [render(<RevealNpc n={roster[0]} close={noop}/>),'rank-red','顾秉诚','联络公司'],
+      [render(<Actions {...props}/>),'约见人物','拜访公司','小周'],
+      [render(<Mailbox {...props} locate={noop}/>),'市场与事件','人物往来','月度账单'],
+      [render(<Profile {...props} home={noop} crt={false} toggleCrt={noop}/>),'36 人物图鉴','54 行动卡图鉴','五维雷达']
+    ]
+    for(const [html,...labels] of views){clean(html);for(const s of labels)expect(html).toContain(s)}
+  })
+  it('牌局三选一、3 换 1 对比、主动用卡和回收',()=>{
+    const g=game();startHand(g)
+    expect(render(<PokerTable g={g} send={noop}/>)).toContain('定牌选奖')
     reveal(g)
-    const html = renderToStaticMarkup(<PokerTable g={g} send={noop}/>)
-    for (const id of g.table!.offers) expect(html).toContain(cards.find(c => c.id === id)!.name)
+    const offers=render(<PokerTable g={g} send={noop}/>)
+    for(const id of g.table!.offers)expect(offers).toContain(itemById[id].name)
+    g.inventory=['fee','eye','shield'];g.pendingCard='coffee'
+    const html=render(<ReplaceDialog g={g} send={noop}/>)
+    expect(html.match(/class="card-face tier-/g)).toHaveLength(4)
+    for(const s of ['3 换 1','回收新卡','+2 精力'])expect(html).toContain(s)
+    expect(render(<CardDialog g={g} slot={1} target="cn2" send={noop} close={noop}/>)).toContain('对当前标的使用')
+  })
+  it('结算单逐项列出收入、支出、两项净额与五维成长',()=>{
+    const g=game();nextMonth(g)
+    const html=render(<MonthlyDialog bill={g.pendingStatement!} confirm={noop}/>)
+    for(const s of ['2008年11月','薪资','固收息','房租收入','交易盈亏','额外收入','生活费','房租','月供','融资融券息','消费','装备','手续费','牌局','本月净现金流','净资产变动','五维成长','确认账单 · 进入下月'])expect(html).toContain(s)
+    clean(html)
   })
 })

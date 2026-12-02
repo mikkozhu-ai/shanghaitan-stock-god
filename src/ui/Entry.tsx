@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { categories } from '../content/assets'
+import { assetById } from '../sim/model'
+import { npcById } from '../content/roster'
+import { Radar, PixelIcon } from './Visuals'
 import { scenes, type ShanghaiScene } from '../content/scenes'
 import { origins, portraits, type Avatar, type OriginId } from '../content/origins'
 import { stamp } from '../sim/macro'
@@ -26,8 +28,8 @@ export function Entry({ archive, enter, resume }: { archive: Archive; enter: (p:
     <section className="night">
       <img className="city" src={scene.src} alt={scene.landmark + '像素夜景'} />
       <div className="night-shade" />
-      <div className="mast"><span className="tower-mark" aria-hidden="true">▥</span><span>{scene.landmark}</span></div>
-      <div className="night-caption"><h1>上海滩股神</h1><div className="opening"><i/>开盘 <b>2008.11</b><span>—</span>收官 <b>2025.12</b></div></div>
+      <div className="mast"><PixelIcon name="skyline"/><span>{scene.landmark}</span></div>
+      <div className="night-caption"><h1>上海滩股神</h1></div>
       <div className="scene-picker" role="group" aria-label="切换上海地标">
         {Object.values(scenes).map(place => <button key={place.src} type="button" aria-pressed={scene === place}
           onClick={() => setScene(place)}>{place.label}</button>)}
@@ -41,9 +43,9 @@ export function Entry({ archive, enter, resume }: { archive: Archive; enter: (p:
         aria-label={p.name} aria-pressed={avatar === p.id} onClick={() => setAvatar(p.id)}><img src={avatarPath(p.id)} alt="" /></button>)}</div></fieldset>
       <fieldset><legend>开局出身</legend><div className="origins">{(Object.keys(origins) as OriginId[]).map(id =>
         <button type="button" key={id} aria-pressed={origin === id} onClick={() => setOrigin(id)}>{origins[id].name}</button>)}</div></fieldset>
-      <div className="origin-info"><div><span>初始资金</span><b>{yuan(o.cash)}</b><small>{o.home ? '自有张江一居' : '租住上海'}</small></div>
-        <div><span>月收入</span><b>{yuan(o.income)}</b><small>风向 · {categories[o.wind]}</small></div>
-        <p>生活费 {yuan(o.living)}　房租 {yuan(o.home ? 0 : o.rent)}　佣金 {(o.fee * 100).toFixed(2)}%　换牌 {o.swaps} 次</p></div>
+      <div className="origin-preview"><Radar stats={o.stats}/><div><small>初始现金</small><strong>{yuan(o.cash)}</strong>
+        <span>{o.home ? assetById[o.home].name : '租住上海'} · 月薪 {yuan(o.income)}</span>
+        <div className="friends">{o.contacts.map(id => <span key={id}><img src={npcById[id].portrait} alt=""/>{npcById[id].name}</span>)}</div></div></div>
       <div className="entry-submit">{archive.game && <button type="button" onClick={resume}>{archive.game.ended ? '查阅终刊' : '继续存档'}<small>{stamp(archive.game.week)}</small></button>}
         <button className="gold" type="submit">入场开盘 <span>→</span></button></div>
     </form>

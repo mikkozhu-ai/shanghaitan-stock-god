@@ -6,10 +6,10 @@
 .tower-mark { display:grid; place-items:center; height:26px; width:26px; border:1px solid #c6b06f; color:var(--gold); font:21px var(--mono) }
 .night-caption { bottom:calc(6% + 42px) }.night-caption h1 { color:#f3d893; font-size:clamp(48px,6vw,110px); letter-spacing:.08em; line-height:1.22; text-shadow:3px 3px #151b10 }
 .scene-picker { position:absolute; left:8%; bottom:5%; display:flex; gap:4px }
-.scene-picker button { min-height:30px; padding:3px clamp(5px,1vw,13px); border-color:#626346; border-radius:3px; background:#0b1611eb; color:#d6d5be; font-size:.85rem }
+.scene-picker button { min-height:30px; padding:3px clamp(5px,1vw,13px); border-color:#626346; border-radius:0; background:#0b1611eb; color:#d6d5be; font-size:.85rem }
 .scene-picker button[aria-pressed=true] { color:#f4d990; border-color:var(--gold); background:#302e1c }
 .opening { margin-top:18px; display:flex; align-items:center; gap:8px; color:#c4caba; font-size:.85rem }.opening b { font:1rem var(--mono); color:#e9e7d3 }
-.entry-form { display:flex; flex-direction:column; align-self:center; gap:clamp(9px,2.55vh,28px); padding:0 clamp(22px,3vw,60px); min-width:0 }
+.entry-form { display:flex; flex-direction:column; align-self:center; gap:clamp(5px,1.25vh,16px); padding:0 clamp(22px,3vw,60px); min-width:0 }
 .entry-heading { border-top:2px solid #ac8c50; border-bottom:1px solid var(--line); padding:15px 0 }
 .entry-heading h2 { color:var(--gold); font:700 clamp(20px,2vw,34px) "Songti SC",SimSun,serif; letter-spacing:.1em }
 .identity { display:grid; grid-template-columns:2fr 1fr; gap:12px }.identity label,legend { font-size:.83rem; letter-spacing:.08em }

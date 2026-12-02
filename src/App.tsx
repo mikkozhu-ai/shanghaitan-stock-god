@@ -1,9 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createGame, reduceGame, type Command } from './sim/state'
 import { loadArchive, saveArchive, recordGame } from './sim/storage'
 import { Entry } from './ui/Entry'
 import { Terminal } from './ui/Terminal'
 import { Ending } from './ui/Files'
+
+function PortraitGuard() {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return <dialog className="orientation" ref={ref} aria-label="请横屏游玩" onCancel={e => e.preventDefault()}>
+    <div className="guard"><div className="rotator" aria-hidden="true">↻</div><h1>请横屏游玩</h1></div></dialog>
+}
 
 function localStore() {
   try { return window.localStorage } catch { return undefined }
@@ -23,15 +34,15 @@ export default function App() {
   const send = useCallback((c: Command) => {
     setArchive(old => old.game ? recordGame(old, reduceGame(old.game, c)) : old)
   }, [])
-  if (portrait) return <main className="guard"><div className="rotator" aria-hidden="true">↻</div><h1>请横屏游玩上海滩股神</h1></main>
   const g = archive.game
   return <>{entered && g ? g.ended ? <Ending g={g} home={() => setEntered(false)} /> :
-    <Terminal g={g} send={send} crt={archive.crt} home={() => setEntered(false)}
+    <Terminal portrait={portrait} g={g} send={send} crt={archive.crt} home={() => setEntered(false)}
       toggleCrt={() => setArchive(old => ({ ...old, crt: !old.crt }))} /> :
     <Entry archive={archive} resume={() => setEntered(true)} enter={p => {
       const g = createGame(p, crypto.getRandomValues(new Uint32Array(1))[0])
       setArchive(old => recordGame(old, g))
       setEntered(true)
     }}/>}
+    {portrait && <PortraitGuard/>}
     {!saved && <small className="save-error" role="status">本机存储不可用，进度仅保留在本次会话。</small>}</>
 }

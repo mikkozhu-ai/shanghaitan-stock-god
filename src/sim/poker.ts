@@ -1,7 +1,9 @@
 import { cards as rewards } from '../content/cards'
 import { origins } from '../content/origins'
-import { MAX_ITEMS, announce, type Game } from './model'
+import { hasPassive, MAX_CARDS, announce, type Game } from './model'
 
+import { swapCost } from './stats'
+import { recycle } from './actions'
 import { sequence } from './rng'
 
 export type Suit = '♠' | '♥' | '♣' | '♦'
@@ -40,37 +42,68 @@ function draw(g: Game, pile: Card[]) {
   g.rng = rng.state
   return pile.splice(index, 1)[0]
 }
+export const rewardPool = (g: Game) => rewards.filter(c => !c.unlockNpcId || g.contacts[c.unlockNpcId])
 export function startHand(g: Game) {
-  if (g.ended || g.table) return
-  if (g.inventory.length >= MAX_ITEMS) return announce(g, '物品栏已满，请先使用一张行动卡')
-  if (!g.hands || g.energy < 3) return announce(g, '开桌需要 3 精力与 1 次本月牌局')
-  g.energy -= 3
-  g.hands--
-  const remaining = deck()
-  g.table = { hand: Array.from({ length: 3 }, () => draw(g, remaining)), remaining,
-    swaps: origins[g.person.origin].swaps, offers: [] }
+  if (g.ended || g.table || g.pendingCard || g.pendingStatement) return
+  if (!g.hands || g.energy < 3) return announce(g, '开桌需要3精力与1次本月牌局')
+  g.energy -= 3; g.hands--
+  const lucky = g.luckyHands > 0
+  const freeSwaps = g.nextFreeSwaps + (lucky ? 1 : 0) + (hasPassive(g, 'capitalTable') ? 1 : 0)
+  g.nextFreeSwaps = 0
+  if (lucky) g.luckyHands--
+  for (; ;) {
+    const remaining = deck(), hand = Array.from({ length: 3 }, () => draw(g, remaining)), tier = evaluateHand(hand).tier
+    if (lucky && tier < 2) continue
+    if (hasPassive(g, 'capitalTable') && tier < 5) {
+      const rng = sequence(g.rng), reject = rng.next() >= .8
+      g.rng = rng.state
+      if (reject) continue
+    }
+    g.table = { hand, remaining, swaps: origins[g.person.origin].swaps + freeSwaps + g.swapFuel, freeSwaps, lucky, offers: [] }
+    return
+  }
 }
 export function swap(g: Game, index: number) {
   const t = g.table
   if (g.ended || !t || t.offers.length || !t.swaps || !Number.isInteger(index) || index < 0 || index > 2) return
-  if (g.cash < 200) return announce(g, '换牌筹码不足 200 元')
-  g.cash -= 200
-  t.hand[index] = draw(g, t.remaining)
-  t.swaps--
+  const options = t.remaining.filter(c => !t.lucky || evaluateHand(t.hand.map((old, i) => i === index ? c : old)).tier >= 2)
+  if (!options.length) return announce(g, '本手没有可换牌')
+  const fee = t.freeSwaps || g.swapFuel ? 0 : swapCost(g)
+  if (g.cash < fee) return announce(g, '换牌筹码不足')
+  if (t.freeSwaps) t.freeSwaps--
+  else if (g.swapFuel) g.swapFuel--
+  g.cash -= fee; g.ledger.poker += fee
+  const card = draw(g, options)
+  t.hand[index] = card; t.remaining.splice(t.remaining.indexOf(card), 1); t.swaps--
 }
 export function reveal(g: Game) {
   const t = g.table
   if (g.ended || !t || t.offers.length) return
   const tier = evaluateHand(t.hand).tier
-  const options = rewards.filter(c => c.tier === tier).map(c => c.id)
+  const options = rewardPool(g).filter(c => c.tier === tier).map(c => c.id)
   const rng = sequence(g.rng)
   t.offers = Array.from({ length: 3 }, () => options.splice(Math.floor(rng.next() * options.length), 1)[0])
   g.rng = rng.state
 }
 export function collect(g: Game, index: number) {
   const card = g.table?.offers[index]
-  if (g.ended || !card || g.inventory.length >= MAX_ITEMS) return
-  g.inventory.push(card)
+  if (g.ended || !card) return
   g.table = null
+  if (!g.collection.includes(card)) g.collection.push(card)
+  if (g.inventory.length === MAX_CARDS) { g.pendingCard = card; return announce(g, '请选择旧卡替换，或回收新卡') }
+  g.inventory.push(card)
   announce(g, rewards.find(c => c.id === card)!.name + ' 已收入物品栏')
 }
+export function replaceCard(g: Game, slot: number | null) {
+  const card = g.pendingCard
+  if (!card) return
+  if (slot === null) recycle(g, card)
+  else {
+    const old = g.inventory[slot]
+    if (!old) return
+    recycle(g, old)
+    g.inventory[slot] = card
+  }
+  g.pendingCard = null
+}
+export { MAX_CARDS } from './model'

@@ -1,92 +1,83 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { assets, categories, type Asset, type Category } from '../content/assets'
 import { origins } from '../content/origins'
-import { tiers } from '../content/cards'
-import { itemById, type Game, type Leverage, MAX_ENERGY } from '../sim/model'
-import type { Command } from '../sim/state'
+import { active, MAX_CARDS, type Game, type Leverage, type Side } from '../sim/model'
+import { maxEnergy } from '../sim/stats'
 import { sizes, netWorth, profit, type Size } from '../sim/trading'
 import { projectBill } from '../sim/billing'
-import { stamp } from '../sim/macro'
-import { avatarPath, change, money, percent, tone, yuan } from './format'
+import { calendarAt, BARS_PER_DAY } from '../sim/calendar'
+import type { Command } from '../sim/state'
+import { avatarPath, change, percent, tone, yuan, quotePrice } from './format'
 import { SparklineSvg } from './SparklineSvg'
+import { PixelIcon, CardFace } from './Visuals'
 
-export type Panel = 'news' | 'ledger' | 'positions' | 'profile' | 'inventory' | 'event' | ''
-type Send = (cmd: Command) => void
+export type Panel = 'action' | 'stroll' | 'mail' | 'profile' | 'positions' | 'retire' | 'inventory' | ''
+export type Send = (cmd: Command) => void
 type Panels = (p: Panel) => void
 export function TopBar({ g, speed, setSpeed, paused, pause, send, open, music, sound }: {
-  g: Game; speed: number; setSpeed: () => void; paused: boolean; pause: () => void; send: Send; open: Panels; music: boolean; sound: () => void
+  g: Game; speed: number; setSpeed: (v: number) => void; paused: boolean; pause: () => void; send: Send; open: Panels; music: boolean; sound: () => void
 }) {
-  return <header className="topbar"><h1>上海滩股神</h1><time>{stamp(g.week)}</time>
-    <button className="metric" onClick={() => open('positions')}>净资产 <b>{yuan(netWorth(g))}</b></button>
-    <span className="metric">现金 <b>{yuan(g.cash)}</b></span><button className="metric" onClick={() => open('ledger')}>月净 <b>{yuan(projectBill(g).net)}</b></button>
-    <div className="clock"><button aria-label={paused ? '继续行情' : '暂停行情'} onClick={pause}>{paused ? '▶' : 'Ⅱ'}</button>
-      <button aria-label="切换速度" onClick={setSpeed}>{speed}x</button><button onClick={() => send({ type: 'month' })}>下月 »</button></div>
-    <button onClick={sound} aria-pressed={music} title="背景音乐">♫ {music ? '开' : '静'}</button><button onClick={() => open('profile')}>档案</button>
+  return <header className="topbar"><div className="brand"><PixelIcon name="skyline"/><h1>上海滩股神</h1></div>
+    <div className="session"><time>{calendarAt(g.week,g.tick,g.closed)}</time>{g.closed && <b>收盘</b>}</div>
+    <div className="clock"><button onClick={pause} aria-label={paused ? '播放' : '暂停'}>{paused ? '▶' : 'Ⅱ'}</button>
+      {[1,2,4].map(v => <button key={v} aria-pressed={speed === v} onClick={() => setSpeed(v)}>{v}x</button>)}
+      <button onClick={() => send({type:'nextDay'})}>下日</button><button onClick={() => send({type:'month'})}>月底</button></div>
+    <span className="metric">现金<b>{yuan(g.cash)}</b></span><button className="metric worth" onClick={() => open('positions')}>净资产<b>{yuan(netWorth(g))}</b></button>
+    <button onClick={sound} aria-pressed={music} title="背景音乐">BGM {music ? '♪' : '×'}</button><button onClick={() => open('retire')}>退休</button>
   </header>
 }
-function NewsWire({ g, open }: { g: Game; open: Panels }) {
-  const [offset, setOffset] = useState(0)
-  const count = Math.min(4, g.news.length)
-  useEffect(() => {
-    setOffset(0)
-    if (count < 2) return
-    const timer = window.setInterval(() => setOffset(n => (n + 1) % count), 4500)
-    return () => window.clearInterval(timer)
-  }, [count, g.news.length])
-  const index = g.news.length - 1 - offset
-  return <button className="wire" onClick={() => open('news')}><b><i/>7×24 快讯</b>
-    <span key={index}>{g.news[index]?.text}</span><em>↗</em></button>
+function heat(pct: number) {
+  const strength = Math.min(1, Math.sqrt(Math.abs(pct)/3))
+  const base = [29,39,32], target = pct >= 0 ? [150,49,37] : [22,104,72]
+  return 'rgb(' + base.map((v,i) => Math.round(v + (target[i]-v)*strength)).join(',') + ')'
 }
-export function RightMarketGrid({ g, asset, select, open }: { g: Game; asset: Asset; select: (a: Asset) => void; open: Panels }) {
+export function RightMarketGrid({ g, asset, select }: { g: Game; asset: Asset; select: (a: Asset) => void }) {
   const list = assets.filter(a => a.category === asset.category)
-  return <section className="market frame" aria-label="全景动态盘面"><nav className="tabs" aria-label="市场">{(Object.keys(categories) as Category[]).map(cat =>
-    <button key={cat} aria-pressed={cat === asset.category} onClick={() => select(assets.find(a => a.category === cat)!)}>{categories[cat]} <small>{cat === 'comm' ? '04' : '12'}</small></button>)}</nav>
-    <NewsWire g={g} open={open} />
-    <div className={'quotes ' + (list.length === 4 ? 'four' : '')}>{list.map(a => {
-      const q = g.quotes[a.id], pct = change(q), own = g.positions[a.id]?.side
-      return <button className="quote" key={a.id} aria-pressed={a.id === asset.id} onClick={() => select(a)}>
-        <div className="quote-top"><small>{a.code}</small><span>{own === 'short' ? '空' : own || g.homes[a.id] ? '持' : ''}{q.insight && <em> ◈</em>}</span></div>
-        <strong>{a.name}</strong><small className="sector">{a.sector}</small>
-        <div className={'q-price ' + tone(pct)}><b>{money(q.price)}</b><span>{percent(pct)}</span></div>
-        <SparklineSvg data={q.history} label={a.name + '走势'} color={'var(--' + tone(pct) + ')'} />
+  return <section className="market frame" aria-label="全景热力矩阵"><nav className="tabs" aria-label="市场">
+    {(Object.keys(categories) as Category[]).map(cat => <button key={cat} aria-pressed={cat === asset.category}
+      onClick={() => select(assets.find(a => a.category === cat)!)}>{categories[cat]}</button>)}</nav>
+    <div className={'quotes' + (list.length === 4 ? ' four' : '')}>{list.map(a => {
+      const q = g.quotes[a.id], pct = change(q), side = g.positions[a.id]?.side
+      const warn = q.defaultLoss && (q.insight.includes('减记') || g.contacts.b01)
+      return <button className="quote" style={{ backgroundColor:heat(pct) }} key={a.id} aria-pressed={a.id === asset.id} onClick={() => select(a)}>
+        <strong>{a.name}</strong><span className="badges">{side || g.homes[a.id] ? <i>{side === 'short' ? '空' : '多'}</i> : null}
+          {/看涨|领涨/.test(q.insight) ? <i title="看涨">↑</i> : /看跌|承压/.test(q.insight) ? <i title="看跌">↓</i> : null}
+          {(active(g,'shield',a.id) || active(g,'put',a.id)) && <PixelIcon name="shield"/>}
+          {a.rating && <i>{a.rating}</i>}{!!warn && <i className="warn" title="违约预警">!</i>}</span>
+        <b className="heat-pct">{percent(pct)}</b><span className="tile-price">{quotePrice(q.price)}</span>
       </button>
     })}</div></section>
 }
-export function LeftTradingDesk({ g, a, size, setSize, lev, setLev, send, open }: {
-  g: Game; a: Asset; size: Size; setSize: (v: Size) => void; lev: Leverage; setLev: (v: Leverage) => void; send: Send; open: Panels
-}) {
+export function LeftTradingDesk({ g, a, send, open }: { g: Game; a: Asset; send: Send; open: Panels }) {
+  const [size,setSize] = useState<Size>(.25), [lev,setLev] = useState<Leverage>(1), [side,setSide] = useState<Side>('long')
   const q = g.quotes[a.id], pct = change(q), p = g.positions[a.id], h = g.homes[a.id]
-  const cashOnly = a.category === 'alt', leverage = cashOnly ? 1 : lev
-  return <section className="desk frame"><header className="desk-label"><b>策略交易台</b><small>{a.code}</small></header>
-    <div className="desk-title"><h2>{a.name}</h2><small>{categories[a.category]}</small></div>
-    <div className={'desk-price ' + tone(pct)}><b>{yuan(q.price)}</b><span>{percent(pct)}</span></div>
-    <SparklineSvg detailed data={q.history} color={'var(--' + tone(pct) + ')'} label="分时走势" basis={p?.entry} />
-    <div className="asset-info">{a.coupon ? '票息 ' + percent(a.coupon * 100).replace('+','') + ' · ' + a.rating :
-      a.down ? '首付 ' + (a.down * 100).toFixed() + '% · 月租 ' + yuan(a.rent!) : a.sector}
-      {q.insight && <b className="intel"> ◈ {q.insight}</b>}</div>
-    <button className="holding" onClick={() => open('positions')}>{p ? (p.side === 'long' ? '多单 ' : '空单 ') + p.qty + ' · 均价 ' + money(p.entry) + ' · 浮盈 ' + yuan(profit(p,q.price)) :
-      h ? '自有房产 · 待还 ' + yuan(h.loan) : '当前空仓'} <span>↗</span></button>
-    {!a.down && <><div className="selector"><label>仓位</label>{sizes.map(s => <button aria-pressed={size === s} key={s} onClick={() => setSize(s)}>{s === 1 ? '全仓' : s * 100 + '%'}</button>)}</div>
-      <div className="selector"><label>杠杆</label>{([1, 2, 3] as const).map(l => <button key={l} disabled={cashOnly && l > 1} aria-pressed={leverage === l} onClick={() => setLev(l)}>{l}x</button>)}</div></>}
-    {a.down && <div className="home-info">二十年等额本金 · 月息 0.3%<br/>全款估值 {yuan(q.price)}</div>}
-    <div className="orders">{a.down ? <><button className="buy" disabled={!!h} onClick={() => send({ type: 'mortgage', id: a.id })}>按揭首付</button>
-      <button disabled={!!h} onClick={() => send({ type: 'buyHome', id: a.id })}>全款买入</button></> :
-      <><button className="buy" onClick={() => send({ type: 'trade', side: 'long', id: a.id, lev: leverage, size })}>做多买入</button>
-        <button className="sell" disabled={cashOnly} onClick={() => send({ type: 'trade', side: 'short', id: a.id, lev: leverage, size })}>融券做空</button></>}</div>
-    <div className="orders"><button disabled={!h && !p} onClick={() => send({ type: h ? 'sellHome' : 'close', id: a.id })}>{a.down ? '卖出结清' : '一键平仓'}</button>
-      <button onClick={() => open('inventory')}>使用行动卡</button></div>
+  return <section className="desk frame"><header className="section-label">策略交易台<button onClick={() => open('inventory')} disabled={!g.inventory.length}>用卡</button></header>
+    <div className="desk-title"><h2>{a.name}</h2><small>{a.sector}</small></div>
+    <div className={'desk-price '+tone(pct)}><b>{quotePrice(q.price)}</b><span>{percent(pct)}</span></div>
+    {a.coupon ? <small>年化票息 {(a.coupon*100).toFixed(2)}%　{a.rating}</small> : a.down ? <small>月租 {yuan(a.rent!)}</small> : null}
+    <SparklineSvg q={q} bars={g.tick % BARS_PER_DAY + Number(g.closed)}/>
+    {q.insight && <div className="intel">◈ {q.insight}</div>}
+    <div className="holding">{p ? <><span>{p.side === 'long' ? '多' : '空'} · 成本 {yuan(p.entry)} · {(p.qty*p.entry/p.margin).toFixed(1)}x<br/>
+      浮盈亏 <b className={tone(profit(p,q.price))}>{yuan(profit(p,q.price))}</b></span><button onClick={() => send({type:'close',id:a.id})}>一键平仓</button></> :
+      h ? <span>持有 · 贷款余额 {yuan(h.loan)}</span> : <small>空仓</small>}</div>
+    {a.down ? <div className="property-order"><button className="gold" disabled={!!h} onClick={() => send({type:'mortgage',id:a.id})}>按揭首付 {Math.round(a.down*100)}%</button>
+      <button disabled={!!h} onClick={() => send({type:'buyHome',id:a.id})}>全款买入</button><button disabled={!h} onClick={() => send({type:'sellHome',id:a.id})}>卖出结清</button></div> :
+      <><div className="selector"><label>杠杆</label>{([1,2,3] as const).map(v => <button key={v} aria-pressed={lev===v} onClick={() => setLev(v)}>{v}x</button>)}</div>
+        <div className="selector"><label>仓位</label>{sizes.map(s => <button key={s} aria-pressed={size===s} onClick={() => setSize(s)}>{s===1?'全仓':s*100+'%'}</button>)}</div>
+        <div className="orders">{(['long','short'] as const).map(v => <button key={v} className={v} aria-pressed={v===side} onClick={() => setSide(v)}>{v==='long'?'做多':'做空'}</button>)}
+          <button className="gold" disabled={!!p && p.side!==side} onClick={() => send({type:'trade',id:a.id,side,lev,size})}>确认下单</button></div></>}
   </section>
 }
-export function BottomLordDock({ g, a, send, open, event }: { g: Game; a: Asset; send: Send; open: Panels; event: () => void }) {
-  return <footer className="dock frame"><button className="lord" onClick={() => open('profile')}><img src={avatarPath(g.person.avatar)} alt="主角" /><div>
-    <strong>{g.person.name} <small>{g.person.age}岁 · {origins[g.person.origin].name}</small></strong>
-    <label>精力 {g.energy}/{MAX_ENERGY}</label><meter min="0" max={MAX_ENERGY} value={g.energy} /><small>月净 {yuan(projectBill(g).net)}</small></div></button>
-    <div className="actions"><button onClick={() => send({ type: 'deal' })}><i>♠</i>扎金花抽卡</button><button onClick={event}><i>✦</i>意外事件</button>
-      <button onClick={() => send({ type: 'research', category: a.category })}><i>⌖</i>外出调研</button><button onClick={() => send({ type: 'rest' })}><i>▤</i>休整进修</button></div>
-    <section className="inventory"><button className="inv-label" onClick={() => open('inventory')}>行动卡物品栏 <small>{g.inventory.length} / 8　↗</small></button>
-      <div className="slots">{Array.from({ length: 8 }, (_, i) => {
-        const card = itemById[g.inventory[i]]
-        return card ? <button className="slot filled" key={i} title={card.name + ' · ' + card.desc} aria-label={'使用' + card.name} onClick={() => send({ type: 'item', slot: i, id: a.id })}>
-          <small>{tiers[card.tier - 1]}</small><b>{card.name}</b></button> : <span className="slot empty" key={i} aria-hidden="true">·</span>
-      })}</div></section></footer>
+export function BottomLordDock({ g, send, open, card }: { g: Game; send: Send; open: Panels; card: (slot:number) => void }) {
+  const unread = g.inbox.filter(m => !m.read).length
+  return <footer className="dock frame"><button className="lord" onClick={() => open('profile')}><img src={avatarPath(g.person.avatar)} alt="主角档案"/>
+    <span><strong>{g.person.name} <small>{g.person.age}岁</small></strong><small>{origins[g.person.origin].name} · 声望 {g.reputation}</small>
+      <span className="energy" aria-label={'精力 '+g.energy+'/'+maxEnergy(g)} title={'精力 '+g.energy+'/'+maxEnergy(g)}>
+        {Array.from({length:maxEnergy(g)},(_,i) => <i key={i} data-lit={i<g.energy}/>)}</span><small>月净 {yuan(projectBill(g).net)}</small></span></button>
+    <nav className="actions" aria-label="主公行动">{([['poker','牌局'],['action','行动'],['stroll','逛逛'],['mail','邮箱'],['profile','人物']] as const).map(([id,label]) =>
+      <button key={id} onClick={() => id==='poker'?send({type:'deal'}):open(id)}><PixelIcon name={id}/><b>{label}</b>
+        {id==='mail' && unread>0 && <sup className="unread">{unread}</sup>}{id==='poker' && <sup title="免费换牌燃料">{g.swapFuel + g.nextFreeSwaps}</sup>}</button>)}</nav>
+    <section className="slots" aria-label="行动卡物品栏">{Array.from({length:MAX_CARDS},(_,i) => g.inventory[i] ?
+      <button key={i} className="slot" onClick={() => card(i)}><CardFace id={g.inventory[i]}/></button> :
+      <div className="slot vacant" key={i} aria-label="空卡槽"><i>♢</i></div>)}</section></footer>
 }

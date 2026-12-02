@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
-  --bg:#080d0b; --panel:#0f1814; --card:#13201b; --line:#34463b;
-  --gold:#e6c173; --brass:#997943; --ink:#e8eee4; --muted:#a1b2a5;
+  --bg:#0B120F; --panel:#0f1814; --card:#13201b; --line:#34463b;
+  --gold:#D8B36A; --brass:#B89652; --ink:#e8eee4; --muted:#a1b2a5;
   --up:#e84a3c; --down:#24c27c; --flat:#d6c8a6;
   --mono:Consolas,"Cascadia Mono","Microsoft YaHei",monospace;
   background:var(--bg); color:var(--ink); font:14px/1.35 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
@@ -25,7 +25,7 @@ h1,.edition h2 { font-family:"Songti SC",SimSun,"Noto Serif CJK SC",serif }
 h2 { font-size:1.4rem }
 h3 { font-size:1rem }
 .up { color:var(--up) } .down { color:var(--down) } .flat { color:var(--flat) }
-.frame { border:2px solid #4c4c35; background:var(--panel); box-shadow:2px 2px #040705 }
+.frame { border:1px solid #786444; background:var(--panel); box-shadow:2px 2px #040705 }
 time,.metric b,.desk-price,.q-price,dd,.wire em,.quote-top,.desk-label small { font-family:var(--mono) }
 .crt::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:3; background:repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px) }
 .guard,.ending { width:100vw; height:100dvh; display:grid; place-content:center; text-align:center; background:radial-gradient(ellipse at 50% 70%,#1e3128,var(--bg) 75%) }
@@ -33,3 +33,5 @@ time,.metric b,.desk-price,.q-price,dd,.wire em,.quote-top,.desk-label small { f
 .rotator { margin:0 auto 28px; width:82px; height:44px; border:3px solid var(--brass); box-shadow:4px 4px #020604; font:30px var(--mono); color:var(--gold) }
 .save-error,.toast { position:fixed; z-index:5; color:var(--gold); background:#111d17; border:1px solid var(--brass); padding:8px 16px; box-shadow:3px 3px #030704 }
 .save-error { top:0; right:0 } .toast { bottom:calc(var(--dock,84px) + 17px); left:50%; transform:translateX(-50%); max-width:70vw; pointer-events:none }
+
+.orientation {padding:0;border:0;max-width:none;max-height:none;margin:0;background:var(--bg)}.orientation::backdrop {background:var(--bg)}
