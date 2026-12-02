@@ -4,7 +4,7 @@
     <application android:label="上海滩股神" android:icon="@drawable/terminal_icon"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="false">
-        <activity android:name=".OfflineActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".OfflineActivity" android:screenOrientation="sensorLandscape" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

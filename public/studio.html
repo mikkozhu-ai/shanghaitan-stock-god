@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>上海滩股神</title>
+  <link rel="stylesheet" href="./studio.css" />
+</head>
+<body class="crt">
+  <div class="studio-root">
+    <!-- Top Studio Selector Ribbon -->
+    <header class="studio-bar">
+      <div class="studio-brand">
+        <strong>上海滩股神</strong>
+      </div>
+      <div class="studio-controls">
+        <div class="ctrl-group" role="group" aria-label="选型页面">
+          <button class="px-btn active" data-view="mockup">① 横屏主UI原型</button>
+          <button class="px-btn" data-view="art">② 像素美术检视</button>
+          <button class="px-btn" data-view="catalog">③ 52标的与内容表</button>
+        </div>
+        <div class="ctrl-group" id="layout-picker" role="group" aria-label="布局方案">
+          <span class="ctrl-label">布局</span>
+          <button class="px-btn active" data-layout="A">方案A·三区标准</button>
+          <button class="px-btn" data-layout="B">方案B·大盘优先</button>
+          <button class="px-btn" data-layout="C">方案C·带电讯侧栏</button>
+        </div>
+        <div class="ctrl-group" id="dock-picker" role="group" aria-label="底栏变体">
+          <span class="ctrl-label">主公底栏</span>
+          <button class="px-btn active" data-dock="1">变体1·四钮+卡槽</button>
+          <button class="px-btn" data-dock="2">变体2·双钮+大卡槽</button>
+          <button class="px-btn" data-dock="3">变体3·卡槽/行动切换</button>
+        </div>
+        <button class="px-btn" id="btn-crt">CRT:开</button>
+        <button class="px-btn primary" id="btn-export">导出我的选型</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: LIVE INTERACTIVE LANDSCAPE GAME MOCKUP -->
+    <section class="view-pane active" id="view-mockup">
+      <div class="game-stage layout-A dock-1" id="game-stage">
+        <!-- Top Bar -->
+        <div class="game-top px-box gold">
+          <div class="game-title-block">
+            <span class="game-name">上海滩股神</span>
+            <span class="game-date num" id="hud-date">2008.11 · W1</span>
+            <span class="silent-pill">实时动态 · 静默无跳价音效（待接BGM）</span>
+          </div>
+          <div class="game-metrics">
+            <span class="metric-item"><small>净资产</small><b class="num" id="hud-net">¥150,000</b></span>
+            <span class="metric-item"><small>可用现金</small><b class="num" id="hud-cash">¥150,000</b></span>
+            <span class="metric-item"><small>月净现金流</small><b class="num up">+¥17,000/月</b></span>
+          </div>
+          <div class="game-top-right">
+            <button class="px-btn" id="btn-pause">⏸ 1x</button>
+          </div>
+        </div>
+
+        <!-- Middle: Left Trading Desk + Right 4x3 Zero-Scroll Board (+ Optional Wire Rail) -->
+        <div class="game-mid">
+          <!-- LEFT TRADING DESK -->
+          <aside class="trade-desk px-box">
+            <div class="desk-head">
+              <h3 id="desk-name">沪江茅韵</h3>
+              <span class="desk-tag" id="desk-tag">内股 · 白酒</span>
+            </div>
+            <div class="desk-price-row">
+              <span class="desk-price num" id="desk-price">¥118.40</span>
+              <span class="desk-pct num up" id="desk-pct">+2.14%</span>
+            </div>
+            <div class="desk-meta">
+              <span id="desk-code" class="num">601519</span>
+              <span id="desk-extra">波动 中 · 支持多空</span>
+            </div>
+            <div class="desk-chart" id="desk-chart"></div>
+            <div class="desk-pos">
+              <span>持仓：<b class="num" id="desk-held">空仓</b></span>
+              <span class="num" id="desk-pnl">浮盈 ¥0</span>
+            </div>
+            <div class="desk-row" id="size-btns">
+              <button class="px-btn active" data-size="0.1">10%</button>
+              <button class="px-btn" data-size="0.25">25%</button>
+              <button class="px-btn" data-size="0.5">50%</button>
+              <button class="px-btn" data-size="1">全仓</button>
+            </div>
+            <div class="desk-row three">
+              <button class="px-btn up-btn" id="btn-long">做多买入</button>
+              <button class="px-btn down-btn" id="btn-short">融券做空</button>
+              <button class="px-btn" id="btn-lev">杠杆 1x</button>
+            </div>
+            <div class="desk-card-drop">
+              <span id="desk-card-hint">点下方行动卡直接作用于本标的</span>
+              <button class="px-btn" id="btn-flat" style="padding:2px 6px;font-size:10px;">平仓</button>
+            </div>
+          </aside>
+
+          <!-- RIGHT 4x3 (or 2x2) ZERO-SCROLL MARKET BOARD -->
+          <section class="market-board px-box">
+            <div class="market-tabs">
+              <div class="tab-strip" id="cat-tabs">
+                <button class="px-btn active" data-cat="cn">内股<span class="tab-badge">12</span></button>
+                <button class="px-btn" data-cat="global">外股<span class="tab-badge">12</span></button>
+                <button class="px-btn" data-cat="fi">固收<span class="tab-badge">12</span></button>
+                <button class="px-btn" data-cat="comm">大宗/币<span class="tab-badge">4</span></button>
+                <button class="px-btn" data-cat="alt">藏品/房产<span class="tab-badge">12</span></button>
+              </div>
+              <div class="ticker-mini" id="ticker-mini">⚡ 陆家嘴电讯：CLO夹层利差走阔，留意固收评级</div>
+            </div>
+            <div class="grid-4x3" id="asset-grid"></div>
+          </section>
+
+          <!-- OPTIONAL RIGHT WIRE RAIL (Layout C) -->
+          <aside class="wire-rail px-box">
+            <div class="wire-title">7×24 实时电讯流</div>
+            <div class="wire-list" id="wire-list"></div>
+          </aside>
+        </div>
+
+        <!-- BOTTOM ACTION BAR (Eunopolis Lord Style + Zha Jin Hua Action Card Bag) -->
+        <footer class="lord-dock px-box gold" id="lord-dock">
+          <div class="lord-id">
+            <img class="lord-avatar pixel-art" id="dock-avatar" src="./art/avatar_coder.png" alt="主角头像" />
+            <div class="lord-meta">
+              <b>陈默 · 24岁</b>
+              <small>张江码农 · 精力 8/10</small>
+              <div class="stamina-bar"><div class="stamina-fill"></div></div>
+            </div>
+            <button class="px-btn dock3-toggle" id="btn-dock3-swap">切行动</button>
+          </div>
+
+          <div class="lord-actions">
+            <button class="act-btn poker-cta" id="btn-poker">
+              <b>扎金花</b>
+              <small>赢行动卡</small>
+            </button>
+            <button class="act-btn" id="btn-event">
+              <b>意外事件</b>
+              <small>养成/加数值</small>
+            </button>
+            <button class="act-btn secondary-act" id="btn-research">
+              <b>外出调研</b>
+              <small>洞察与风声</small>
+            </button>
+            <button class="act-btn secondary-act" id="btn-rest">
+              <b>休整进修</b>
+              <small>回精力/成长</small>
+            </button>
+          </div>
+
+          <div class="item-bag" id="item-bag">
+            <span class="bag-label">行动卡</span>
+          </div>
+        </footer>
+      </div>
+    </section>
+
+    <!-- VIEW 2: VISUAL & PIXEL ART BENCHMARK -->
+    <section class="view-pane" id="view-art">
+      <div class="scroll-view">
+        <div class="art-hero">
+          <div class="px-box gold art-scene-wrap">
+            <img class="pixel-art art-preview" id="art-preview" src="./art/scene_bund_road.png" alt="外滩 · 中山东一路" />
+            <div class="scene-thumbs" role="group" aria-label="上海地标背景">
+              <button type="button" aria-pressed="true"><img class="pixel-art" src="./art/scene_bund_road.png" alt="外滩 · 中山东一路" /><span>外滩</span></button>
+              <button type="button" aria-pressed="false"><img class="pixel-art" src="./art/scene_wutong_street.png" alt="浦西 · 梧桐区街景" /><span>梧桐区</span></button>
+              <button type="button" aria-pressed="false"><img class="pixel-art" src="./art/scene_jingan_temple.png" alt="静安寺 · 南京西路" /><span>静安寺</span></button>
+              <button type="button" aria-pressed="false"><img class="pixel-art" src="./art/scene_qiantan_night.png" alt="浦东 · 前滩国际商务区" /><span>前滩</span></button>
+              <button type="button" aria-pressed="false"><img class="pixel-art" src="./art/scene_lujiazui_night.png" alt="陆家嘴 · 黄浦江堤" /><span>陆家嘴</span></button>
+            </div>
+          </div>
+          <div class="px-box art-spec-list">
+            <h3>已锁定视觉方向：暗夜陆家嘴像素终端</h3>
+            <p>• <b>构图纪律</b>：严格横屏游玩（手机横屏 844×390 + 桌面宽屏 1280×720+），右侧 4×3（12 标的）严禁上下滚动。</p>
+            <p>• <b>KTV 同源笔触</b>：1px 清晰深色描边 + 2~3 阶干净平涂高精像素头像，去娱乐夜店紫粉，改为深墨绿 / 曜石黑 / 暗鎏金金融质感。</p>
+            <p>• <b>A股传统色</b>：红涨（#E84A3C）绿跌（#24C27C），全部价格与涨跌幅使用等宽对齐数字，价格变化微闪、<b>无跳价音效</b>。</p>
+            <p>• <b>点选下方头像</b>可实时换入“横屏主UI原型”的底部主公栏预览效果。</p>
+          </div>
+        </div>
+        <div class="px-box" style="padding:10px;">
+          <h3 style="color:var(--gold);font-size:13px;margin-bottom:8px;">6 张严肃像素半身像（点击实时切换主界面主角头像）</h3>
+          <div class="avatar-strip" id="avatar-strip"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: EDITABLE 52-ASSET & CONTENT MASTER SHEET -->
+    <section class="view-pane" id="view-catalog">
+      <div class="scroll-view">
+        <div class="px-box gold" style="padding:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <b style="color:var(--gold);font-size:14px;">基础内容审定总表（共 52 个标的 · 行动卡物品池 · 4 大出身）</b>
+            <p style="color:var(--muted);font-size:11px;margin-top:2px;">你可以直接修改任意标的的名称或特征说明，修改会实时同步到“横屏主UI原型”和右上角【导出我的选型】里。</p>
+          </div>
+          <button class="px-btn primary" id="btn-export-2">导出审定后的完整选型</button>
+        </div>
+        <div class="catalog-grid" id="catalog-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal: Zha Jin Hua / Export -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal-box px-box gold" id="modal-body"></div>
+  </div>
+  <div class="studio-toast" id="toast"></div>
+
+  <script src="./studio.js"></script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 apply plugin: 'com.android.application'
 
+def gameVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+def versionParts = gameVersion.tokenize('.').collect { it.toInteger() }
 android {
     namespace "com.shanghaitan.gushen"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +9,8 @@ android {
         applicationId "com.shanghaitan.gushen"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1"
+        versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        versionName gameVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

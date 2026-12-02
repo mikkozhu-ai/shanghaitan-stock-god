@@ -1,0 +1,8 @@
+四张 PNG 已用内置 `image_gen` 生成，裁边至精确 16:9，保存到 `public/art/` 并逐张检视。
+
+| 文件 | 尺寸（像素） | 文件大小（字节） |
+|---|---:|---:|
+| [scene_bund_road.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/scene_bund_road.png>) | 1664 × 936 | 3,281,936 |
+| [scene_wutong_street.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/scene_wutong_street.png>) | 1664 × 936 | 3,787,536 |
+| [scene_jingan_temple.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/scene_jingan_temple.png>) | 1664 × 936 | 3,483,631 |
+| [scene_qiantan_night.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/scene_qiantan_night.png>) | 1664 × 936 | 3,408,591 |

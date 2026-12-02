@@ -44,7 +44,7 @@ run(fromJdk('java'), ['-cp', join(tools, 'lib', 'd8.jar'), 'com.android.tools.r8
 // Keep AAPT arguments relative because the Windows native tools can misread Unicode absolute paths.
 run(join(tools, 'aapt2.exe'), ['compile', '--dir', 'res', '-o', 'resources.zip'], work)
 run(join(tools, 'aapt2.exe'), ['link', '-I', '../android.jar', '--manifest', 'AndroidManifest.xml', '--min-sdk-version', '26',
-  '--target-sdk-version', '34', '--version-code', versionCode, '--version-name', versionTag, '-o', 'unsigned.apk', 'resources.zip'], work)
+  '--target-sdk-version', '34', '--version-code', versionCode, '--version-name', pkg.version, '-o', 'unsigned.apk', 'resources.zip'], work)
 run(fromJdk('jar'), ['--update', '--file', 'unsigned.apk', 'assets', 'classes.dex'], work)
 run(join(tools, 'zipalign.exe'), ['-f', '4', 'unsigned.apk', 'aligned.apk'], work)
 if (!existsSync(key)) {
@@ -56,7 +56,9 @@ run(fromJdk('java'), ['-jar', signer, 'sign', '--ks', key, '--ks-pass', 'pass:an
 run(fromJdk('java'), ['-jar', signer, 'verify', '--verbose', 'signed.apk'], work)
 run(join(tools, 'aapt.exe'), ['dump', 'badging', 'signed.apk'], work)
 const entries = execFileSync(fromJdk('jar'), ['--list', '--file', 'signed.apk'], { cwd: work, encoding: 'utf8' }).split(/\r?\n/)
-if (!entries.includes('assets/public/index.html') || !entries.includes('classes.dex')
+const art = readdirSync(join(root, 'public', 'art')).filter(name => name.endsWith('.png'))
+if (!art.every(name => entries.includes('assets/public/art/' + name)) || !entries.includes('assets/public/studio.html')
+  || !entries.includes('assets/public/index.html') || !entries.includes('classes.dex')
   || !entries.some(entry => entry.startsWith('assets/public/assets/') && entry.endsWith('.js'))
   || !entries.some(entry => entry.startsWith('assets/public/assets/') && entry.endsWith('.css'))) {
   throw new Error('APK is missing its offline web assets.')

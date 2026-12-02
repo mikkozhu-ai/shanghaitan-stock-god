@@ -1,0 +1,4 @@
+| 文件路径 | 尺寸 | 文件大小 |
+|---|---|---:|
+| [public/art/avatar_broker.png](C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_broker.png) | 1254 × 1254 | 1,084,466 字节 |
+| [public/art/avatar_female_pro.png](C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_pro.png) | 1254 × 1254 | 1,121,542 字节 |
