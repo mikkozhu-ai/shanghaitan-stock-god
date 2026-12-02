@@ -18,7 +18,7 @@ export function PokerTable({ g, send }: { g: Game; send: (c: Command) => void })
       return <button key={i} className={'playing-card ' + ('♥♦'.includes(c.suit) ? 'red-suit' : '')} aria-label={'换掉' + c.suit + rankText}
         disabled={!!t.offers.length || !t.swaps || (!t.freeSwaps && !g.swapFuel && g.cash < swapCost(g))} onClick={() => send({ type: 'swap', index: i })}><strong>{rankText}</strong><span>{c.suit}</span></button>
     })}</div>
-    {!t.offers.length && <><p>点选单张换牌 · 本次 ¥{t.freeSwaps || g.swapFuel ? 0 : swapCost(g)} · 剩余 {t.swaps} 次</p><button className="gold" onClick={() => send({ type: 'reveal' })}>定牌选奖</button></>}
+    {!t.offers.length && <><div className="swap-terms"><span>点牌换牌</span><small className="pill">¥{t.freeSwaps || g.swapFuel ? 0 : swapCost(g)} / 次</small><small className="pill">剩 {t.swaps} 次</small></div><button className="gold" onClick={() => send({ type: 'reveal' })}>定牌选奖</button></>}
     </div>{!!t.offers.length && <><h3>选一张收入物品栏</h3><div className="reward-grid">{t.offers.map((id,index) => {
       const c = itemById[id]
       return <button key={id} onClick={() => send({ type: 'collect', index })}><small>{tiers[c.tier - 1]} · {c.scope === 'target' ? '定向' : '全局'}</small>

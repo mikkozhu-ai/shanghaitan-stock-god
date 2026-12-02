@@ -52,9 +52,9 @@ export function Actions({g,send,close}:Props) {
     {n ? <article className="meeting" style={{backgroundImage:'url('+places.find(p=>p.id===n.encounterPlace)!.scene+')'}}>
       <img src={n.portrait} alt={n.name}/><div className="speech"><small>{rankNames[n.tier]} · {n.role}　亲密 Lv.{g.contacts[n.id]}</small>
       <h3>{n.name}{company?' · '+selected.name:''}</h3>
-      {response?.clue&&request ? <><p>“{assetById[response.clue.assetId].name}，我看到第 {response.clue.untilWeek+1} 周。<mark>{response.clue.keyword}</mark>。”</p>
+      {response?.clue&&request ? <><p>{assetById[response.clue.assetId].name} · 至第 {response.clue.untilWeek+1} 周 <mark>{response.clue.keyword}</mark></p>
         <small role="status">{n.focusStats.map(k=>statNames[k]+'经验 +'+(10+request.topic*2)).join(' · ')}　亲密 +{g.contacts[n.id]-request.lv}</small></> :
-        <p>“想听听{n.mailTopic}？坐下聊。”<small>{n.focusStats.map(k=>statNames[k]).join(' / ')}经验 · 精力 1</small></p>}
+        <p>{n.mailTopic}<small>{n.focusStats.map(k=>statNames[k]).join(' / ')}经验 · 精力 1</small></p>}
       <div className="topic-buttons">{topics.map((t,i)=><button key={t} disabled={g.energy<1} onClick={()=>speak(i)}>{t}</button>)}</div></div></article> :
       <div className="meeting idle" style={{backgroundImage:'url('+places[3].scene+')'}}><span>{company?'选择联络公司':'选择约见人物'}</span></div>}</div></Dialog>
 }

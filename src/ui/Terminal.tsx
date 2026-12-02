@@ -1,7 +1,7 @@
 import { netWorth } from '../sim/trading'
 import { yuan } from './format'
 import { Holdings } from './Holdings'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { assets } from '../content/assets'
 import { npcById } from '../content/roster'
 import type { Game } from '../sim/model'
@@ -60,8 +60,8 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait=false }: {g:G
   }
   const close=()=>open('')
   function inspect(i:number){close();setSlot(i)}
-  return <main data-theme="heat" className={'terminal'+(crt?' crt':'')}>
-    <TopBar g={g} speed={speed} setSpeed={setSpeed} paused={paused} pause={()=>pause(!paused)} open={open} send={send} sound={sound} music={music}/>
+  return <main style={{'--city':"url(./art/scene_bund_road.png)"} as CSSProperties} data-theme="heat" className={'terminal'+(crt?' crt':'')}>
+    <TopBar g={g} speed={speed} setSpeed={v=>{setSpeed(v);pause(false)}} paused={paused} stopped={stopped} pause={()=>pause(!paused)} open={open} send={send} sound={sound} music={music}/>
     <div className="mid"><LeftTradingDesk g={g} a={asset} send={send} open={open}/><RightMarketGrid g={g} asset={asset} select={select}/></div>
     <BottomLordDock g={g} open={open} send={send} card={inspect}/>
     {!panel&&!g.table&&!g.pendingStatement&&!g.pendingCard&&slot===null&&(audioHint||toast)&&<aside className="toast" role="status">{audioHint||toast}</aside>}

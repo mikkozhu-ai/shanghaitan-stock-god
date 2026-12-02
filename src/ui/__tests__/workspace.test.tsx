@@ -15,7 +15,7 @@ import { Ending,PokerTable } from '../Files'
 import { TopBar,RightMarketGrid,LeftTradingDesk,BottomLordDock } from '../Workspace'
 import { Actions,Stroll,RevealNpc } from '../SocialPanels'
 import { Mailbox } from '../Mailbox'
-import { Profile } from '../Profile'
+import { Profile, Roster, Collection } from '../Profile'
 import { MonthlyDialog } from '../Statement'
 import { CardDialog,ReplaceDialog } from '../CardDialogs'
 
@@ -29,7 +29,10 @@ describe('暗金热力矩阵工作区',()=>{
     expect(html.match(/class="quote"/g)).toHaveLength(list.length)
     expect(html.includes('quotes four')).toBe(category==='comm')
     for(const a of list){expect(html).toContain(a.name); expect(html).toContain(((g.quotes[a.id].price/g.quotes[a.id].open-1)*100).toFixed(2)+'%')}
-    expect(html).toContain('background-color:rgb');clean(html)
+    expect(html.match(/class="mini-trace /g)).toHaveLength(list.length)
+    expect(html.match(/class="chart-basis"/g)).toHaveLength(list.length)
+    expect(new Set([...html.matchAll(/<linearGradient id="([^"]+)"/g)].map(m=>m[1])).size).toBe(list.length)
+    expect(html).toContain('--strength:');clean(html)
   })
   it.each(['fi12','al1','al5'])('%s 分时台展示对应的交易指令与昨收基线',id=>{
     const a=assets.find(a=>a.id===id)!, html=render(<LeftTradingDesk g={game()} a={a} send={noop} open={noop}/>)
@@ -47,11 +50,32 @@ describe('暗金热力矩阵工作区',()=>{
     const paths=[...portraits.map(p=>'./art/avatar_'+p.id+'.png'),...Object.values(scenes).map(s=>s.src),...roster.map(n=>n.portrait)]
     expect(new Set(paths).size).toBe(47);expect(paths.every(p=>existsSync('public/'+p))).toBe(true)
   })
+  it('收盘停在 15:00，次日开盘清空当日走势',()=>{
+    const g=game()
+    const bar=(state:typeof g)=>render(<TopBar g={state} speed={2} paused={false} stopped={state.closed}
+      setSpeed={noop} pause={noop} send={noop} open={noop} sound={noop} music={false}/>)
+    let end=g
+    for(let i=0;i<16;i++)end=reduceGame(end,{type:'tick'})
+    expect(end.closed).toBe(true)
+    expect(bar(end)).toContain('15:00')
+    expect(bar(end)).toContain('收盘')
+    const a=assets[0]
+    const points=(state:typeof g)=>render(<LeftTradingDesk a={a} g={state} open={noop} send={noop}/>)
+      .match(/<polyline points="([^"]+)"/)![1].split(' ')
+    expect(points(end)).toHaveLength(17)
+    const next=reduceGame(end,{type:'openDay'})
+    expect(bar(next)).toContain('09:30')
+    expect(points(next)).toHaveLength(1)
+  })
   it('主公五钮、燃料、未读数与三个卡槽',()=>{
     const g=game();g.inventory=['eye','shield','fee']
     const html=render(<BottomLordDock g={g} send={noop} open={noop} card={noop}/>)
     for(const s of ['牌局','行动','逛逛','邮箱','人物','unread','精力','林澄'])expect(html).toContain(s)
     expect(html.match(/class="slot"/g)).toHaveLength(3)
+    expect(html).toContain('本月剩余 '+g.hands+' 手')
+    expect(html).toContain('hud-lord')
+    expect(html.match(/class="icon-well"/g)).toHaveLength(5)
+    expect(render(<BottomLordDock g={{...g,inventory:[]}} send={noop} open={noop} card={noop}/>).match(/aria-label="空卡槽"/g)).toHaveLength(3)
   })
   it('逛逛、品阶揭晓、双线行动、邮箱与五维档案',()=>{
     const g=game(),props={g,send:noop,close:noop}
@@ -63,6 +87,13 @@ describe('暗金热力矩阵工作区',()=>{
       [render(<Profile {...props} home={noop} crt={false} toggleCrt={noop}/>),'36 人物图鉴','54 行动卡图鉴','五维雷达']
     ]
     for(const [html,...labels] of views){clean(html);for(const s of labels)expect(html).toContain(s)}
+  })
+  it('图鉴分页保留人物等级、公司徽标与行动卡收集进度',()=>{
+    const g=game(), people=render(<Roster g={g}/>), collection=render(<Collection g={g}/>)
+    expect(people.match(/class="card-tile rank-/g)).toHaveLength(6)
+    expect(people).toContain('公司联络人');expect(people).toContain('亲密度')
+    expect(collection.match(/class="collection-card tier-/g)).toHaveLength(6)
+    expect(collection).toContain('<progress');expect(collection).toContain('max="54"')
   })
   it('牌局三选一、3 换 1 对比、主动用卡和回收',()=>{
     const g=game();startHand(g)

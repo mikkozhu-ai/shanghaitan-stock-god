@@ -26,15 +26,24 @@ export function Radar({ stats }: { stats: FiveStats }) {
 
 const paths = {
   skyline: 'M2 21h20v1H2zM4 19V10h3v9zm5 0v-4h1v-3H9V9h2V6h1V2h1v4h1v3h2v3h-1v3h1v4zm9 0V7h2v12z',
-  poker: 'M2 5h3v13h9v2H2zM6 3h14v14H6z M13 5l-4 5h3v3h2v-3h3z',
-  action: 'M3 3h17v11h-8l-5 4v-4H3z M6 6v2h11V6zm0 4v1h7v-1z M15 16h5v-5h2v8h-3v3l-4-3h-3z',
-  stroll: 'M3 8h18v12H3z M5 11v7h4v-7zm7 0v5h6v-5z M5 3h14l3 4H2z',
-  mail: 'M2 5h20v15H2z M4 7l8 7 8-7h-3l-5 4-5-4zm0 10v1h16v-1l-4-4-1 1 3 3H6l3-3-1-1z',
-  profile: 'M3 2h18v20H3z M5 4v16h14V4z M9 6h6v6H9z M7 15h2v-2h6v2h2v3H7z',
   shield: 'M3 3h18v10h-2v3h-3v3h-2v2h-4v-2H8v-3H5v-3H3z M6 6v6h2v3h3v2h2v-2h3v-3h2V6z',
 }
-export function PixelIcon({ name }: { name: keyof typeof paths }) {
-  return <svg className="pixel-icon" viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges"><path d={paths[name]} fill="currentColor" fillRule="evenodd"/></svg>
+const strokes = {
+  cash: 'M3 7h18v12H3z M3 10h3V7m12 12v-3h3 M10 13a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  worth: 'M3 20h18 M5 16v-4m5 4V8m5 8v-5m5 5V5 M4 8l6-5 5 3 5-4',
+  sound: 'M3 9h4l5-5v16l-5-5H3z M15 8q4 4 0 8m3-11q7 7 0 14',
+  mute: 'M3 9h4l5-5v16l-5-5H3z M16 9l5 6m0-6-5 6',
+  poker: 'M3 8l-1 11 11 2 M7 3h13v15H7z M13.5 6.5l3 4-3 4-3-4z',
+  action: 'M3 4h15v11H9l-5 4v-4H3z M7 8h8m-8 3h5 M20 9h2v11h-3v2l-4-2h-4',
+  stroll: 'M3 10l3-6h12l3 6 M3 10q2 4 5 0 3 4 5 0 3 4 5 0 2 3 3 0 M5 13v7h14v-7 M8 20v-6h4v6',
+  mail: 'M3 5h18v14H3z M4 7l8 6 8-6 M4 18l5-5m11 5-5-5',
+  profile: 'M4 3h16v18H4z M9 9a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M7 18q1-6 5-5 4-1 5 5',
+}
+export function PixelIcon({ name }: { name: keyof typeof paths | keyof typeof strokes }) {
+  if (name==='skyline' || name==='shield') return <svg className="pixel-icon" viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges">
+    <path d={paths[name]} fill="currentColor" fillRule="evenodd"/></svg>
+  return <svg className="pixel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={strokes[name]}/></svg>
 }
 
 const shortNames: Partial<Record<ItemId,string>> = {
@@ -47,6 +56,5 @@ const shortNames: Partial<Record<ItemId,string>> = {
 }
 export function CardFace({ id }: { id: ItemId }) {
   const c = itemById[id]
-  return <span className={'card-face tier-' + c.tier}><small>{tiers[c.tier-1]}</small>
-    <Totem id={id}/><b>{shortNames[id] ?? c.name}</b></span>
+  return <span className={'card-face tier-' + c.tier}><Totem id={id}/><b>{shortNames[id] ?? c.name}</b><small>{tiers[c.tier-1]}</small></span>
 }

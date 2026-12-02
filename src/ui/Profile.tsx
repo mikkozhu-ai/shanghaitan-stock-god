@@ -15,25 +15,42 @@ function requirement(req:UnlockReq) {
     req.commodityTrades&&'大宗成交 '+req.commodityTrades+' 笔',req.foreignProfit&&'外股盈利 '+yuan(req.foreignProfit),req.techProfit&&'科技股盈利 '+yuan(req.techProfit)
   ].filter(Boolean).join(' · ') || '自由偶遇'
 }
-function Roster({g}:{g:Game}) {
-  const [tier,filter]=useState<NpcTier|''>(''),[page,setPage]=useState(0)
-  const list=roster.filter(n=>!tier||n.tier===tier)
-  return <><nav className="filters">{(['',...Object.keys(rankNames)] as (NpcTier|'')[]).map(k=><button key={k} aria-pressed={k===tier}
-    onClick={()=>{filter(k);setPage(0)}}>{k?rankNames[k]:'全部'}</button>)}</nav>
-    <div className="roster-grid">{list.slice(page*4,page*4+4).map(n=><article key={n.id} className={'rank-'+n.tier}>
-      <img className={g.contacts[n.id]?'':'silhouette'} src={n.portrait} alt=""/><div><small>{rankNames[n.tier]} · {n.role}</small>
-        <h3>{g.contacts[n.id]?n.name:'未结识'} {g.contacts[n.id]&&<small>Lv.{g.contacts[n.id]}</small>}</h3>
-        {g.contacts[n.id]?<p>生效中 · {n.passiveDesc}</p>:<p>{places.find(p=>p.id===n.encounterPlace)!.name}<br/>{n.unlockReq.map(requirement).join(' 或 ')}</p>}</div></article>)}</div>
-    <Pager page={page} size={4} count={list.length} go={setPage}/></>
+const pageSize = 6
+function Affinity({ level }: { level: number }) {
+  return <span className="affinity" aria-label={'亲密度 '+level+'/5'}>{'◆'.repeat(level)}{'◇'.repeat(5-level)}</span>
 }
-function Collection({g}:{g:Game}) {
-  const [tier,filter]=useState(1),[page,setPage]=useState(0)
-  const list=cards.filter(c=>c.tier===tier)
-  return <><div className="catalog-head"><b>已收集 {g.collection.length} / 54</b><nav className="filters">{tiers.map((t,i)=>
-    <button key={t} aria-pressed={tier===i+1} onClick={()=>{filter(i+1);setPage(0)}}>{t}</button>)}</nav></div>
-    <div className="collection">{list.slice(page*4,page*4+4).map(c=><article key={c.id} className={g.collection.includes(c.id)?'owned':''}>
-      <CardFace id={c.id}/><div><h3>{c.name}</h3><p>{c.desc}</p><small>{g.collection.includes(c.id)?'✓ 已收集':'未收集'}</small></div></article>)}</div>
-    <Pager page={page} size={4} count={list.length} go={setPage}/></>
+export function Roster({g}:{g:Game}) {
+  const [tier,filter]=useState<NpcTier|''>(''),[page,setPage]=useState(0),[index,select]=useState(0)
+  const list=roster.filter(n=>!tier||n.tier===tier)
+  const shown=list.slice(page*pageSize,(page+1)*pageSize), current=shown[index]
+  function go(next:number){setPage(next);select(0)}
+  return <><nav className="filters" aria-label="人物品阶">{(['',...Object.keys(rankNames)] as (NpcTier|'')[]).map(k=><button key={k} aria-pressed={k===tier}
+    onClick={()=>{filter(k);go(0)}}>{k?rankNames[k]:'全部'}</button>)}</nav>
+    <div className="catalog-layout"><div className="roster-grid">{shown.map((n,i)=>{
+      const level=g.contacts[n.id]??0
+      return <button key={n.id} className={'card-tile rank-'+n.tier} aria-pressed={index===i} onClick={()=>select(i)}>
+        {n.companyAssetId&&<span className="company-mark" title="公司联络人">司</span>}
+        <img className={level?'':'silhouette'} src={n.portrait} alt=""/>
+        <b>{level?n.name:'未结识'}</b><small>{n.role}</small><Affinity level={level}/></button>
+    })}</div><aside className={'catalog-detail rank-'+current.tier}><small>{rankNames[current.tier]} · {current.role}</small>
+      <h3>{g.contacts[current.id]?current.name:'偶遇线索'}</h3>{g.contacts[current.id]?<p>{current.passiveDesc}</p>:<>
+      <p>{places.find(p=>p.id===current.encounterPlace)!.name}</p>
+      {current.unlockReq.map((req,i)=><p key={i}>{i>0?'或 ':''}{requirement(req)}</p>)}</>}</aside></div>
+    <Pager page={page} size={pageSize} count={list.length} go={go}/></>
+}
+export function Collection({g}:{g:Game}) {
+  const [tier,filter]=useState(0),[page,setPage]=useState(0),[index,select]=useState(0)
+  const list=cards.filter(c=>!tier||c.tier===tier)
+  const shown=list.slice(page*pageSize,(page+1)*pageSize),current=shown[index]
+  function go(next:number){setPage(next);select(0)}
+  return <><div className="catalog-head"><label>已收集 <b>{g.collection.length} / {cards.length}</b>
+    <progress value={g.collection.length} max={cards.length}/></label><nav className="filters" aria-label="牌型">
+    {['全部',...tiers].map((t,i)=><button key={t} aria-pressed={tier===i} onClick={()=>{filter(i);go(0)}}>{t}</button>)}</nav></div>
+    <div className="catalog-layout"><div className="collection">{shown.map((c,i)=><button key={c.id} className={'collection-card tier-'+c.tier}
+      aria-pressed={index===i} onClick={()=>select(i)}><CardFace id={c.id}/></button>)}</div>
+      <aside className="catalog-detail"><small>{g.collection.includes(current.id)?'✓ 已收集':'未收集'} · {tiers[current.tier-1]}</small>
+      <h3>{current.name}</h3><p>{current.desc}</p></aside></div>
+    <Pager page={page} size={pageSize} count={list.length} go={go}/></>
 }
 const benefits={background:'融资和房贷利率',ability:'调研准确度与交易费用',wealth:'私行与家族人物门槛',charm:'换牌费、折扣与亲密度',vitality:'每月精力上限'}
 export function Profile({g,close,home,crt,toggleCrt}:{g:Game;close:()=>void;home:()=>void;crt:boolean;toggleCrt:()=>void}) {
@@ -43,6 +60,6 @@ export function Profile({g,close,home,crt,toggleCrt}:{g:Game;close:()=>void;home
     {tab===0?<div className="profile-layout"><section className="identity-card"><img src={avatarPath(g.person.avatar)} alt="主角"/><h3>{g.person.name}</h3>
       <small>{g.person.age} 岁 · {origins[g.person.origin].name}</small><button onClick={home}>返回开屏</button><button aria-pressed={crt} onClick={toggleCrt}>CRT 扫描线</button></section>
       <Radar stats={g.stats}/><section className="benefits">{(Object.keys(benefits) as (keyof typeof benefits)[]).map(k=><p key={k}><b>{statNames[k]}</b> {benefits[k]}</p>)}
-        <h3>装备 · {g.equipment.length} / 12</h3><div>{equipment.filter(e=>g.equipment.includes(e.id)).map(e=><span className="tag" key={e.id} title={statsText(e.bonus)}>{e.name}</span>)}
+        <h3>装备 · {g.equipment.length} / 12</h3><div className="equipment-grid">{equipment.filter(e=>g.equipment.includes(e.id)).map(e=><span className="tag" key={e.id} title={statsText(e.bonus)}>{e.name}</span>)}
         {!g.equipment.length&&<small>尚未购置</small>}</div></section></div>:tab===1?<Roster g={g}/>:<Collection g={g}/>}</Dialog>
 }

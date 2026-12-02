@@ -1,4 +1,4 @@
-import { itemById, type Game } from '../sim/model'
+import { assetById, itemById, type Game } from '../sim/model'
 import { tiers, type ItemId } from '../content/cards'
 import { CardFace } from './Visuals'
 import { Dialog } from './Dialog'
@@ -10,9 +10,9 @@ function CardDetails({id}:{id:ItemId}) {
 }
 export function CardDialog({g,slot,target,send,close}:{g:Game;slot:number;target:string;send:Send;close:()=>void}) {
   const id=g.inventory[slot], c=itemById[id]
-  return <Dialog title="行动卡" close={close}><CardDetails id={id}/><div className="decision">
+  return <Dialog title="行动卡" close={close}><CardDetails id={id}/>{(c.scope==='target'||c.scope==='tab')&&<small className="card-target">当前标的 · {assetById[target].name}</small>}<div className="decision">
     <button className="gold" onClick={()=>{send({type:'item',slot,id:target});close()}}>{c.scope==='target'||c.scope==='tab'?'对当前标的使用':'立即使用'}</button>
-    <button onClick={()=>{send({type:'DISCARD_CARD',slot});close()}}>弃牌换燃料（+1换牌）{c.tier>=3?' · +2精力':''}</button></div></Dialog>
+    <button onClick={()=>{send({type:'DISCARD_CARD',slot});close()}}>弃牌换燃料 (+1){c.tier>=3?' · +2精力':''}</button></div></Dialog>
 }
 export function ReplaceDialog({g,send}:{g:Game;send:Send}) {
   return <Dialog title="3 换 1 · 替换行动卡"><CardDetails id={g.pendingCard!}/><p>选一张替换。弃卡 +1 换牌燃料，顺子及以上 +2 精力。</p>

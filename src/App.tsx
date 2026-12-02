@@ -13,7 +13,7 @@ function PortraitGuard() {
     return () => dialog.close()
   }, [])
   return <dialog className="orientation" ref={ref} aria-label="请横屏游玩" onCancel={e => e.preventDefault()}>
-    <div className="guard"><div className="rotator" aria-hidden="true">↻</div><h1>请横屏游玩</h1></div></dialog>
+    <div className="guard"><div className="rotator" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M5 11a7 7 0 1 1 1 6m-4-6 3 3 4-4"/></svg></div><h1>请横屏游玩</h1></div></dialog>
 }
 
 function localStore() {

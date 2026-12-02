@@ -7,6 +7,7 @@ import { origins, portraits, type Avatar, type OriginId } from '../content/origi
 import { stamp } from '../sim/macro'
 import type { Profile } from '../sim/model'
 import type { Archive } from '../sim/storage'
+import { Pager } from './Pager'
 import { Dialog } from './Dialog'
 import { avatarPath, yuan } from './format'
 
@@ -17,6 +18,7 @@ export function Entry({ archive, enter, resume }: { archive: Archive; enter: (p:
   const [name, setName] = useState('')
   const [age, setAge] = useState('25')
   const [panel, setPanel] = useState<'' | 'history' | 'replace'>('')
+  const [historyPage, setHistoryPage] = useState(0)
   const o = origins[origin]
   const begin = () => enter({ origin, avatar, name: name.trim() || '沪上客', age: Number(age) })
   function submit(e: FormEvent) {
@@ -52,6 +54,6 @@ export function Entry({ archive, enter, resume }: { archive: Archive; enter: (p:
     {panel === 'replace' && <Dialog title="另立档案" close={() => setPanel('')}><p>当前进度为 {archive.game?.person.name} 的 {stamp(archive.game!.week)}。新档案将覆盖这局进度。</p>
       <button className="gold" onClick={begin}>建立新档案</button></Dialog>}
     {panel === 'history' && <Dialog title="历史战绩" close={() => setPanel('')}><div className="records">
-      {archive.history.length ? archive.history.map(r => <article key={r.id}><b>{r.name} · {r.title}</b><strong>{yuan(r.worth)}</strong></article>) : <p>首份战绩将于收官后归档。</p>}</div></Dialog>}
+      {archive.history.length ? archive.history.slice(historyPage*5, (historyPage+1)*5).map(r => <article key={r.id}><b>{r.name} · {r.title}</b><strong>{yuan(r.worth)}</strong></article>) : <p>首份战绩将于收官后归档。</p>}</div><Pager page={historyPage} size={5} count={archive.history.length} go={setHistoryPage}/></Dialog>}
   </main>
 }

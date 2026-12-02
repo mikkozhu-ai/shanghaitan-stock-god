@@ -1,0 +1,4 @@
+两张标杆图均已校验为 **512×512、24-bit RGB PNG**，四边每个像素均为 `#0F1814`。
+
+- [顾秉诚 · bench_r01_gu.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/chibi_bench/bench_r01_gu.png>) — 50,557 字节
+- [沈明仪 · bench_g01_shen.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/chibi_bench/bench_g01_shen.png>) — 44,488 字节
