@@ -59,12 +59,12 @@ export const avatarFaceBox: Record<Avatar, AvatarFaceBox> = {
   coder_m: { x: 50, y: 13, size: 22 },
   coder_f: { x: 50, y: 14, size: 22 },
   broker_m: { x: 50, y: 12, size: 23 },
-  broker_f: { x: 51, y: 14, size: 23 },
-  host_m: { x: 51, y: 17, size: 22 },
+  broker_f: { x: 50, y: 13, size: 22 },
+  host_m: { x: 50, y: 13, size: 22 },
   host_f: { x: 50, y: 14, size: 22 },
-  retiree_m: { x: 50, y: 18, size: 22 },
+  retiree_m: { x: 50, y: 13, size: 22 },
   retiree_f: { x: 50, y: 13, size: 22 },
-  prodigy_m: { x: 51, y: 19, size: 21 },
+  prodigy_m: { x: 50, y: 13, size: 22 },
   prodigy_f: { x: 50, y: 14, size: 22 },
 }
 export const legacyAvatarMap: Record<string, Avatar> = {
