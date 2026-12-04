@@ -6,7 +6,7 @@ import { BARS_PER_DAY, TICKS } from '../src/sim/calendar'
 import { TOTAL_WEEKS } from '../src/sim/macro'
 import { confirmStatement, nextMonth, openNextSession, tickMarket } from '../src/sim/market'
 import {
-  collectOfferCard, ktvCost, ktvRoundsForTier, PLAYER_SEAT_ID, startTableSession, tableCost,
+  collectOfferCard, isHostessAltActive, isHostessAltUnlocked, ktvCost, ktvRoundsForTier, PLAYER_SEAT_ID, startTableSession, tableCost,
 } from '../src/sim/minigameFlow'
 import { decideLiarsDiceAction } from '../src/sim/minigames/liarsDice/ai'
 import { applyAction as applyDice, createLiarsDiceGame, type LiarsDiceAction } from '../src/sim/minigames/liarsDice/game'
@@ -148,6 +148,33 @@ describe('T027 商K（吹牛骰子）', () => {
     const blocked = reduceGame(g, { type: 'START_MINIGAME', kind: 'ktv', tier: 'normal' })
     expect(blocked.activeMinigame).toBeNull()
     expect(blocked.ktvLeft).toBe(0)
+  })
+
+  it('对同一位陪侍连赢 5 把永久解锁限定换装立绘，并支持原版/限定自由切换', () => {
+    // 找一个能连赢 1 把的普通陪侍局，先置当前连胜为 4，再赢 1 把触发 5 连胜解锁
+    let unlocked = false
+    for (let seed = 1; seed <= 30 && !unlocked; seed++) {
+      let g = makeGame(seed)
+      g.cash = 50_000
+      g.energy = 10
+      const girl = hostessesByTier.normal[0]
+      g.hostessStreaks = { [girl.id]: 4 }
+      g = reduceGame(g, { type: 'START_MINIGAME', kind: 'ktv', tier: 'normal', hostessId: girl.id })
+      const { rounds, wins } = playValidKtvRounds(g)
+      if (wins === 1) {
+        g = reduceGame(g, { type: 'MINIGAME_RESULT', kind: 'ktv', rounds })
+        expect(isHostessAltUnlocked(g, girl.id)).toBe(true)
+        expect(isHostessAltActive(g, girl.id)).toBe(true)
+        expect(g.pendingOffer?.unlockedAltHostessId).toBe(girl.id)
+        g = reduceGame(g, { type: 'collect', index: 0 })
+        g = reduceGame(g, { type: 'TOGGLE_HOSTESS_ALT', hostessId: girl.id })
+        expect(isHostessAltActive(g, girl.id)).toBe(false)
+        g = reduceGame(g, { type: 'TOGGLE_HOSTESS_ALT', hostessId: girl.id })
+        expect(isHostessAltActive(g, girl.id)).toBe(true)
+        unlocked = true
+      }
+    }
+    expect(unlocked).toBe(true)
   })
 })
 

@@ -33,6 +33,8 @@ export interface Hostess {
   name: string
   tier: NpcTier
   portrait: string
+  /** 连赢 5 把解锁的限定换装立绘 */
+  altPortrait: string
   faceBox: { x: number; y: number; size: number }
   ai: { bluff: number; caution: number }
 }
@@ -108,6 +110,7 @@ export const hostesses: readonly Hostess[] = rawHostesses.map(([id, name, tier])
     name,
     tier,
     portrait: `./art/hostess/${id}.png`,
+    altPortrait: `./art/hostess_alt/${id}.png`,
     faceBox: { x: 50, y: 18, size: 22 },
     ai: { bluff, caution },
   }

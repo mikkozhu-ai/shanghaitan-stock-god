@@ -14,7 +14,7 @@ import { generateMacro, TOTAL_MONTHS } from './macro'
 import { readMail, replyMail, sendMail } from './mail'
 import { confirmStatement, continueEndless, jumpToNextEvent, nextDay, nextMonth, openNextSession, prepareWeek, tickMarket } from './market'
 import {
-  collectOfferCard, replaceCard, resolveKtvMinigame, resolveTableMinigame, startKtvSession, startTableSession,
+  collectOfferCard, replaceCard, resolveKtvMinigame, resolveTableMinigame, startKtvSession, startTableSession, toggleHostessAlt,
 } from './minigameFlow'
 import type { LiarsDiceAction } from './minigames/liarsDice/game'
 import type { MengZhaAction } from './minigames/mengZha/game'
@@ -44,6 +44,7 @@ export function createGame(profile: Profile, seed: number, totalMonths = TOTAL_M
     dividendRates: initialDividendRates(),
     factorStartWeek: 0, script: generateMacro(seed), quotes, positions: {}, homes: {}, energy: 0,
     ktvLeft: cap, tableLeft: cap, activeMinigame: null, pendingOffer: null,
+    hostessStreaks: {}, unlockedHostessAlts: [], hostessAltActive: {},
     stats: { ...origin.stats }, xp: zeroStats(), equipment: [], contacts: Object.fromEntries(origin.contacts.map(id => [id, 1])),
     reputation: origin.stats.background, inbox: [], effects: [], insights: {}, lastClue: null, creditRescued: false,
     signals: [], npcRecord: {}, npcCooldown: {}, npcMeetCounts: {},
@@ -125,6 +126,7 @@ export type Command =
   | { type: 'START_MINIGAME'; kind: 'table' }
   | { type: 'MINIGAME_RESULT'; kind: 'ktv'; rounds: LiarsDiceAction[][]; forfeited?: boolean }
   | { type: 'MINIGAME_RESULT'; kind: 'table'; actions: MengZhaAction[]; forfeited?: boolean }
+  | { type: 'TOGGLE_HOSTESS_ALT'; hostessId: string }
   | { type: 'collect'; index: number }
   | { type: 'tick' | 'openSession' | 'openDay' | 'startNextWeek' | 'nextDay' | 'jumpEvent' | 'retire' | 'month' | 'rest' | 'event' }
   | { type: 'INSPECT_ASSET'; assetId: string }
@@ -180,6 +182,9 @@ function cloneGame(current: Game): Game {
         : { ...current.activeMinigame, npcIds: [...current.activeMinigame.npcIds] })
       : null,
     pendingOffer: current.pendingOffer ? { ...current.pendingOffer, offers: [...current.pendingOffer.offers] } : null,
+    hostessStreaks: { ...(current.hostessStreaks ?? {}) },
+    unlockedHostessAlts: [...(current.unlockedHostessAlts ?? [])],
+    hostessAltActive: { ...(current.hostessAltActive ?? {}) },
     collection: [...current.collection],
     milestones: { ...current.milestones },
     positions: Object.fromEntries(Object.entries(current.positions).map(([id, p]) => [id, { ...p, financing: [...p.financing] }])),
@@ -241,6 +246,7 @@ export function reduceGame(current: Game, cmd: Command): Game {
       if (!ok) return current
       break
     }
+    case 'TOGGLE_HOSTESS_ALT': toggleHostessAlt(g, cmd.hostessId); break
     case 'collect': collectOfferCard(g, cmd.index); break
     case 'tick': tickMarket(g); break
     case 'openDay': case 'openSession': case 'startNextWeek': openNextSession(g); break

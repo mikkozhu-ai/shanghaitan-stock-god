@@ -19,7 +19,24 @@ import { netWorth } from './trading'
 
 export const PLAYER_SEAT_ID = 'player'
 export const KTV_ROUNDS = 5
+export const HOSTESS_ALT_UNLOCK_STREAK = 5
 export const ktvRoundsForTier = (tier: HostessTier): number => hostessTierById[tier].rounds
+
+export function isHostessAltUnlocked(g: Game, hostessId: string): boolean {
+  return Boolean(g.unlockedHostessAlts?.includes(hostessId))
+}
+
+export function isHostessAltActive(g: Game, hostessId: string): boolean {
+  return isHostessAltUnlocked(g, hostessId) && (g.hostessAltActive?.[hostessId] ?? true)
+}
+
+export function toggleHostessAlt(g: Game, hostessId: string): boolean {
+  if (!isHostessAltUnlocked(g, hostessId)) return false
+  g.hostessAltActive ??= {}
+  const next = !isHostessAltActive(g, hostessId)
+  g.hostessAltActive[hostessId] = next
+  return true
+}
 
 /** 商K 费用按五档固定基价（500 / 1000 / 2000 / 4000 / 10000），老赵 -20%、KTV 陪侍出身 -20% */
 export function ktvCost(g: Game, tier: HostessTier): number {
@@ -114,13 +131,14 @@ export function startTableSession(g: Game): boolean {
 export function replayKtvRounds(
   session: ActiveKtvGame,
   rounds: readonly (readonly LiarsDiceAction[])[],
-): { wins: number } | null {
+): { wins: number; roundResults: boolean[] } | null {
   const totalRounds = ktvRoundsForTier(session.tier)
   if (!Array.isArray(rounds) || rounds.length !== totalRounds) return null
   const hostess = hostessById[session.hostessId]
   if (!hostess) return null
   let wins = 0
   let nextFirstId = PLAYER_SEAT_ID
+  const roundResults: boolean[] = []
 
   for (let r = 0; r < totalRounds; r++) {
     const playerActions = rounds[r]
@@ -148,13 +166,15 @@ export function replayKtvRounds(
     if (cursor !== playerActions.length) return null
     if (state.winnerId === PLAYER_SEAT_ID) {
       wins++
+      roundResults.push(true)
       nextFirstId = hostess.id
     } else {
+      roundResults.push(false)
       nextFirstId = PLAYER_SEAT_ID
     }
   }
 
-  return { wins }
+  return { wins, roundResults }
 }
 
 /** 确定性重放 1 轮蒙炸（7人，玩家坐庄），核验开家数与全赢结果；非法动作返回 null */
@@ -223,6 +243,7 @@ export function resolveKtvMinigame(
   }
   const session = g.activeMinigame
   let wins = 0
+  let roundResults: boolean[] = []
   if (!forfeited) {
     const verified = replayKtvRounds(session, rounds)
     if (!verified) {
@@ -230,7 +251,28 @@ export function resolveKtvMinigame(
       return false
     }
     wins = verified.wins
+    roundResults = verified.roundResults
   }
+
+  // 统计该陪侍的连续胜场：满 5 连胜永久解锁限定换装立绘（认输或负场重置当前连胜）
+  g.hostessStreaks ??= {}
+  g.unlockedHostessAlts ??= []
+  g.hostessAltActive ??= {}
+  let streak = g.hostessStreaks[session.hostessId] ?? 0
+  let unlockedAltHostessId: string | undefined
+  if (forfeited) {
+    streak = 0
+  } else {
+    for (const won of roundResults) {
+      streak = won ? streak + 1 : 0
+      if (streak >= HOSTESS_ALT_UNLOCK_STREAK && !g.unlockedHostessAlts.includes(session.hostessId)) {
+        g.unlockedHostessAlts.push(session.hostessId)
+        g.hostessAltActive[session.hostessId] = true
+        unlockedAltHostessId = session.hostessId
+      }
+    }
+  }
+  g.hostessStreaks[session.hostessId] = streak
 
   const tierCfg = hostessTierById[session.tier]
   const totalRounds = tierCfg.rounds
@@ -270,9 +312,10 @@ export function resolveKtvMinigame(
     source: 'ktv',
     tier: finalTier,
     offers,
-    summary,
+    summary: unlockedAltHostessId ? `${summary} · 解锁限定换装！` : summary,
     upgradedByR02,
     floorApplied,
+    unlockedAltHostessId,
   }
 
   if (finalTier >= 3) grantAchievement(g, 'ach_poker_straight')

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { hostessById, hostesses, hostessesByTier, hostessTierById, type HostessTier } from '../../content/hostesses'
+import { hostessById, hostesses, hostessesByTier, hostessTierById, type Hostess, type HostessTier } from '../../content/hostesses'
 import { decideLiarsDiceAction } from '../../sim/minigames/liarsDice/ai'
 import { applyAction, createLiarsDiceGame, legalActions, type LiarsDiceAction, type LiarsDiceState } from '../../sim/minigames/liarsDice/game'
 import { createRng, type Rng } from '../../sim/minigames/rng'
-import { ktvCost, ktvRoundsForTier, PLAYER_SEAT_ID } from '../../sim/minigameFlow'
+import { HOSTESS_ALT_UNLOCK_STREAK, isHostessAltActive, isHostessAltUnlocked, ktvCost, ktvRoundsForTier, PLAYER_SEAT_ID } from '../../sim/minigameFlow'
 import type { Game } from '../../sim/model'
 import { yuan } from '../format'
 import { PixelIcon } from '../Visuals'
@@ -29,6 +29,21 @@ function PixelDie({ face, wild, hit }: { face: number; wild?: boolean; hit?: boo
         <circle key={i} cx={cx} cy={cy} r={face === 1 ? 14 : 9.5} fill={face === 1 || face === 4 ? '#c93a32' : '#1b201c'} />
       ))}
     </svg>
+  )
+}
+
+function HostessSprite({ g, hostess, className }: { g: Game; hostess: Hostess; className?: string }) {
+  const useAlt = isHostessAltActive(g, hostess.id)
+  const [fallback, setFallback] = useState(false)
+  useEffect(() => { setFallback(false) }, [hostess.id, useAlt])
+  const src = useAlt && !fallback ? hostess.altPortrait : hostess.portrait
+  return (
+    <img
+      src={src}
+      alt={hostess.name}
+      className={className}
+      onError={() => { if (useAlt && !fallback) setFallback(true) }}
+    />
   )
 }
 
@@ -233,6 +248,7 @@ export function KtvDiceModal({
             <section className="ktv-roster-grid px-inset" aria-label="陪侍列表">
               {visibleHostesses.map(h => {
                 const active = pickedHostess.id === h.id
+                const unlocked = isHostessAltUnlocked(g, h.id)
                 return (
                   <button
                     key={h.id}
@@ -242,7 +258,8 @@ export function KtvDiceModal({
                     onClick={() => setPickedId(h.id)}
                   >
                     <span className="ktv-girl-portrait">
-                      <img src={h.portrait} alt={h.name} />
+                      <HostessSprite g={g} hostess={h} />
+                      {unlocked && <i className="ktv-alt-star" title="已解锁限定换装">★</i>}
                     </span>
                     <strong className="ktv-girl-name">{h.name}</strong>
                   </button>
@@ -252,7 +269,7 @@ export function KtvDiceModal({
 
             <aside className="ktv-preview-col px-inset">
               <div className="ktv-preview-art">
-                <img src={pickedHostess.portrait} alt={pickedHostess.name} />
+                <HostessSprite g={g} hostess={pickedHostess} />
               </div>
               <div className="ktv-preview-meta">
                 <div className="ktv-preview-title">
@@ -265,6 +282,17 @@ export function KtvDiceModal({
                   <span>共 {selCfg.rounds} 把 · 最高{QUALITY_NAMES[selCfg.rounds]}</span>
                   <span>{selCfg.offerCount} 张选 1</span>
                   <span>魅力 +{selCfg.xp.charm}{selCfg.xp.background ? ` · 背景 +${selCfg.xp.background}` : ''}</span>
+                  {isHostessAltUnlocked(g, pickedHostess.id) ? (
+                    <button
+                      type="button"
+                      className="px-raised ktv-alt-toggle"
+                      onClick={() => send({ type: 'TOGGLE_HOSTESS_ALT', hostessId: pickedHostess.id })}
+                    >
+                      {isHostessAltActive(g, pickedHostess.id) ? '★ 限定礼服（点切原版）' : '原版造型（点切限定）'}
+                    </button>
+                  ) : (
+                    <span>连胜 {g.hostessStreaks?.[pickedHostess.id] ?? 0}/{HOSTESS_ALT_UNLOCK_STREAK} 解锁限定礼服</span>
+                  )}
                 </div>
                 {g.incensePity && <small className="mg-pity-note">静安寺上香生效：本场保底精良道具</small>}
                 <button
@@ -321,7 +349,7 @@ export function KtvDiceModal({
 
         <div className="ktv-arena">
           <aside className={'ktv-hostess-col' + (entered ? ' is-entered' : ' is-entering')} onClick={() => setEntered(true)}>
-            <img src={hostess.portrait} alt={hostess.name} className="ktv-hostess-img" />
+            <HostessSprite g={g} hostess={hostess} className="ktv-hostess-img" />
             {!entered && (
               <div className="ktv-intro-stamp">
                 <span className={`tier-pill tier-bg-${session.tier}`}>{tierCfg.label}</span>

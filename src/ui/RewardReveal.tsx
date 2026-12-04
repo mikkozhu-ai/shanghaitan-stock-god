@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { tiers } from '../content/cards'
+import { hostessById } from '../content/hostesses'
 import { itemById, maxCards, type Game } from '../sim/model'
 import { CardBack, CardFace } from './Visuals'
 import type { Send } from './Workspace'
@@ -69,6 +70,11 @@ export function RewardReveal({ g, send, reduced }: { g: Game; send: Send; reduce
           {offer.floorApplied && ' · 保底生效'}
           {offer.upgradedByR02 && ' · 陆沉舟升档 +1'}
         </p>
+        {offer.unlockedAltHostessId && hostessById[offer.unlockedAltHostessId] && (
+          <p className="reward-alt-unlock">
+            ★ 5 连胜达成！已解锁【{hostessById[offer.unlockedAltHostessId].name}】限定礼服立绘
+          </p>
+        )}
         <h3>{offer.offers.length} 张行动卡选 1 张</h3>
         <div className="reward-options">
           {offer.offers.map((id, i) => {

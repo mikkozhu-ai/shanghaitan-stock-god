@@ -40,6 +40,8 @@ export interface PendingOffer {
   upgradedByR02?: boolean
   floorApplied?: boolean
   unlockedNpcId?: string
+  /** 商K 对某位陪侍连赢 5 把解锁限定换装立绘时记录其 ID */
+  unlockedAltHostessId?: string
 }
 
 export interface Financing { amount: number; until: number; relaxedMargin: number }
@@ -309,6 +311,10 @@ export interface Game {
   /** T027：商K 与牌局每周次数、上香保底、进行中的小游戏与待领奖励 */
   ktvLeft: number
   tableLeft: number
+  /** 对每位商K陪侍当前连胜把数（达 5 连胜永久解锁该陪侍限定换装立绘） */
+  hostessStreaks?: Record<string, number>
+  unlockedHostessAlts?: string[]
+  hostessAltActive?: Record<string, boolean>
   debtMonths?: number
   sideHustleMonth?: number
   incensePity?: boolean
