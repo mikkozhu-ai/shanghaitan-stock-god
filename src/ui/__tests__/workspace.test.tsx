@@ -1,116 +1,330 @@
+import { browserPath, withBrowser } from '../../../tests/uiBrowser'
+import { writeFile } from 'node:fs/promises'
 import { renderToStaticMarkup as render } from 'react-dom/server'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { describe,it,expect } from 'vitest'
 import { assets, type Category } from '../../content/assets'
-import { portraits } from '../../content/origins'
+import { allAvatars, origins, type OriginId } from '../../content/origins'
 import { roster } from '../../content/roster'
 import { scenes } from '../../content/scenes'
-import { nextMonth } from '../../sim/market'
+import { confirmStatement, nextMonth } from '../../sim/market'
 import { createGame,reduceGame } from '../../sim/state'
-import { itemById } from '../../sim/model'
-import { loadArchive,recordGame } from '../../sim/storage'
-import { startHand,reveal } from '../../sim/poker'
+import { loadArchive,recordGame,SAVE_KEY } from '../../sim/storage'
+import { SparklineSvg } from '../SparklineSvg'
 import { Entry } from '../Entry'
-import { Ending,PokerTable } from '../Files'
+import { Ending } from '../Files'
+import { RewardReveal } from '../RewardReveal'
 import { TopBar,RightMarketGrid,LeftTradingDesk,BottomLordDock } from '../Workspace'
-import { Actions,Stroll,RevealNpc } from '../SocialPanels'
-import { Mailbox } from '../Mailbox'
-import { Profile, Roster, Collection } from '../Profile'
-import { MonthlyDialog } from '../Statement'
+import { Actions,Stroll } from '../SocialPanels'
+import { MailReader, Mailbox } from '../Mailbox'
+import { Profile } from '../Profile'
+import { MonthlyDialog, Statement } from '../Statement'
 import { CardDialog,ReplaceDialog } from '../CardDialogs'
 
-const game=()=>createGame({name:'林澄',age:26,origin:'broker',avatar:'female_pro'},304)
+const game=()=>createGame({name:'林澄',age:26,origin:'broker',avatar:'broker_f'},304)
 const noop=()=>{}
 const clean=(html:string)=>expect(html).not.toMatch(/买一|卖一|成交量|7×24/)
 describe('暗金热力矩阵工作区',()=>{
   it.each(['cn','global','fi','comm','alt'] as Category[])('%s 一屏完整展示当日行情',category=>{
     const list=assets.filter(a=>a.category===category),g=reduceGame(game(),{type:'tick'})
     const html=render(<RightMarketGrid g={g} asset={list[0]} select={noop}/>)
-    expect(html.match(/class="quote"/g)).toHaveLength(list.length)
+    expect(html.match(/class="quote px-raised"/g)).toHaveLength(list.length)
     expect(html.includes('quotes four')).toBe(category==='comm')
     for(const a of list){expect(html).toContain(a.name); expect(html).toContain(((g.quotes[a.id].price/g.quotes[a.id].open-1)*100).toFixed(2)+'%')}
-    expect(html.match(/class="mini-trace /g)).toHaveLength(list.length)
-    expect(html.match(/class="chart-basis"/g)).toHaveLength(list.length)
-    expect(new Set([...html.matchAll(/<linearGradient id="([^"]+)"/g)].map(m=>m[1])).size).toBe(list.length)
-    expect(html).toContain('--strength:');clean(html)
+    expect(html).toContain('--c:color-mix(in srgb, var(--');clean(html)
   })
-  it.each(['fi12','al1','al5'])('%s 分时台展示对应的交易指令与昨收基线',id=>{
-    const a=assets.find(a=>a.id===id)!, html=render(<LeftTradingDesk g={game()} a={a} send={noop} open={noop}/>)
-    for(const s of a.down?['按揭首付','全款买入','卖出结清','月租']:['做多','做空','3x','确认下单','全仓'])expect(html).toContain(s)
-    if(id==='fi12')expect(html).toContain('16.50%')
+  it.each(['cn3','gl5','fi12','al1','al5'])('%s 分时台展示对应的交易指令与昨收基线',id=>{
+    const a=assets.find(a=>a.id===id)!, html=render(<LeftTradingDesk g={game()} a={a} send={noop}/>)
+    for(const s of a.down?['按揭首付','全款买入','卖出结清','月租']:['买入做多','融券做空','手续费','预计','全仓'])expect(html).toContain(s)
+    if(id==='fi12')expect(html).toContain('票息 3.6%（半年结）')
+    if(id==='cn3')expect(html).toContain('股息 5.2%（半年结）')
+    if(id==='gl5')expect(html).toContain('股息 0.0%（半年结）')
     expect(html).toContain('chart-basis');clean(html)
   })
-  it('开屏、盘中、退休标题一致，雷达、头像与 47 张本地素材完整',()=>{
-    const g=reduceGame(game(),{type:'tick'}),archive=recordGame(loadArchive(),g)
-    const entry=render(<Entry archive={archive} enter={noop} resume={noop}/>)
-    const top=render(<TopBar g={g} speed={1} setSpeed={noop} paused={false} pause={noop} send={noop} open={noop} music={false} sound={noop}/>)
-    for(const html of [entry,top,render(<Ending g={g} home={noop}/>)])expect(html).toContain('<h1>上海滩股神</h1>')
-    for(const s of ['五维雷达','继续存档','scene_bund_road.png','npc_n03','npc_n04'])expect(entry).toContain(s)
-    for(const s of ['2008.11.03 周一 09:45','1x','2x','4x','下日','月底','退休','BGM'])expect(top).toContain(s)
-    const paths=[...portraits.map(p=>'./art/avatar_'+p.id+'.png'),...Object.values(scenes).map(s=>s.src),...roster.map(n=>n.portrait)]
-    expect(new Set(paths).size).toBe(47);expect(paths.every(p=>existsSync('public/'+p))).toBe(true)
+  it.each([['cn3', 0, '0.0%'], ['gl5', .013, '1.3%']] as const)('交易台按 %s 的当前年分红率显示半年结', (id, rate, label) => {
+    const g = game()
+    g.dividendRates[id] = rate
+    const html = render(<LeftTradingDesk g={g} a={assets.find(a => a.id === id)!} send={noop}/>)
+    expect(html).toContain('股息 ' + label + '（半年结）')
   })
-  it('收盘停在 15:00，次日开盘清空当日走势',()=>{
+  it('分时面积沿昨收线闭合，涨跌均保留最后的实际成交点',()=>{
+    const q = game().quotes.cn1
+    for (const price of [98, 102]) {
+      const html = render(<SparklineSvg q={{...q, open:100, price, history:[100, price]}} bars={1} category="cn"/>)
+      const points = html.match(/<polygon points="([^"]+)"/)![1].split(' ').map(pair => pair.split(',').map(Number))
+      const basis = Number(html.match(/<path d="M0 ([\d.]+)H[\d.]+" class="chart-basis"/)![1])
+      expect(points[0][1]).toBe(basis)
+      expect(points.at(-1)).toEqual([points.at(-2)![0],basis])
+      expect(Math.sign(basis - points.at(-2)![1])).toBe(Math.sign(price - 100))
+    }
+  })
+  it('小游戏结算选卡演出显示品质印章与动词图标卡面',()=>{
     const g=game()
-    const bar=(state:typeof g)=>render(<TopBar g={state} speed={2} paused={false} stopped={state.closed}
-      setSpeed={noop} pause={noop} send={noop} open={noop} sound={noop} music={false}/>)
-    let end=g
-    for(let i=0;i<16;i++)end=reduceGame(end,{type:'tick'})
-    expect(end.closed).toBe(true)
-    expect(bar(end)).toContain('15:00')
-    expect(bar(end)).toContain('收盘')
-    const a=assets[0]
-    const points=(state:typeof g)=>render(<LeftTradingDesk a={a} g={state} open={noop} send={noop}/>)
-      .match(/<polyline points="([^"]+)"/)![1].split(' ')
-    expect(points(end)).toHaveLength(17)
-    const next=reduceGame(end,{type:'openDay'})
-    expect(bar(next)).toContain('09:30')
-    expect(points(next)).toHaveLength(1)
+    g.pendingOffer={source:'ktv',tier:5,offers:['sectorBrief','rally'],summary:'商K 赢 4/5 把 → 顺金'}
+    const html=render(<RewardReveal g={g} send={noop} reduced={true}/>)
+    expect(html).toContain('rank-stamp tier-5">顺金')
+    expect(html).toContain('行业内参')
+    expect(html).toContain('游资连板')
   })
-  it('主公五钮、燃料、未读数与三个卡槽',()=>{
+  it('标题页、选角页、盘中、退休标题一致，五维条与 12 张绑定头像完整',()=>{
+    const g=reduceGame(game(),{type:'tick'}),archive=recordGame(loadArchive(),g)
+    const title=render(<Entry archive={archive} enter={noop} resume={noop}/>)
+    const select=render(<Entry archive={archive} enter={noop} resume={noop} initialScreen="select"/>)
+    const top=render(<TopBar g={g} speed={1} setSpeed={noop} paused={false} pause={noop} send={noop} open={noop}
+      music={false} sound={noop} trackTitle="大上海" nextTrack={noop}/>)
+    for(const html of [title,top,render(<Ending g={g} home={noop}/>)])expect(html).toContain('<h1>上海滩股神</h1>')
+    for(const s of ['继续 · ','新开一局','历史战绩'])expect(title).toContain(s)
+    expect(title).not.toContain('切换上海地标')
+    for(const s of ['开局出身','入场开盘','avatar_coder_m.png','scene_qiantan_night.png','22–45','npc_n03','npc_n04','<meter'])expect(select).toContain(s)
+    expect(select).not.toContain('五维雷达')
+    for(const s of ['2008.11.03 周一 09:45','1x','2x','4x','下一交易日','月底','退休','BGM'])expect(top).toContain(s)
+    const paths=[...allAvatars.map(id=>'./art/avatar_'+id+'.png'),...Object.values(scenes).map(s=>s.src),...roster.map(n=>n.portrait)]
+    expect(allAvatars).toHaveLength(12)
+    for (const o of Object.values(origins)) {
+      expect(select).toContain(o.name)
+      expect(select).toContain('./art/avatar_'+o.avatars.m+'.png')
+    }
+    expect(new Set(paths).size).toBe(54);expect(paths.every(p=>existsSync('public/'+p.slice(1)))).toBe(true)
+  })
+  it.each([[true,'大上海'],[false,'外滩之殇']] as const)('音乐开关 %s 和切歌键显示当前曲目 %s', (music,trackTitle)=>{
+    const top=render(<TopBar g={game()} speed={1} setSpeed={noop} paused={false} pause={noop} send={noop} open={noop}
+      music={music} sound={noop} trackTitle={trackTitle} nextTrack={noop}/>)
+    expect(top).toContain('aria-label="背景音乐" aria-pressed="'+music+'" title="'+trackTitle+' · -14 dB"')
+    expect(top).toContain('aria-label="下一首，当前曲目 '+trackTitle+'" title="下一首 · '+trackTitle+' · -14 dB"')
+  })
+  it('邮箱按 V2 四段结构渲染新闻且不泄精确百分比，两个栏位采用独立的阅读字阶',()=>{
+    const g=game()
+    nextMonth(g)
+    const mail=g.inbox.find(m=>m.category==='market' && m.event)!
+    const html=render(<MailReader mail={mail} send={noop} locate={noop}/>)
+    for(const value of [mail.title,mail.postedAt!,'预期','实际','影响','节奏','去交易'])expect(html).toContain(value)
+    expect(html).not.toMatch(/下周前瞻|价格漂移|[%％]/)
+    const css=readFileSync('src/styles/panel.css','utf8')
+    expect(css).toContain('font:15px/1.7 var(--sans)')
+    expect(Object.keys(scenes)).toEqual(['bund','lujiazui','jingan','wutong','zhangjiang','qiantan'])
+    expect(readdirSync('public/art').filter(f=>f.startsWith('scene_')).sort()).toEqual(Object.values(scenes).map(s=>s.src.split('/').pop()).sort())
+  })
+  it('主公四钮、未读数与三个卡槽',()=>{
     const g=game();g.inventory=['eye','shield','fee']
-    const html=render(<BottomLordDock g={g} send={noop} open={noop} card={noop}/>)
-    for(const s of ['牌局','行动','逛逛','邮箱','人物','unread','精力','林澄'])expect(html).toContain(s)
-    expect(html.match(/class="slot"/g)).toHaveLength(3)
-    expect(html).toContain('本月剩余 '+g.hands+' 手')
-    expect(html).toContain('hud-lord')
-    expect(html.match(/class="icon-well"/g)).toHaveLength(5)
-    expect(render(<BottomLordDock g={{...g,inventory:[]}} send={noop} open={noop} card={noop}/>).match(/aria-label="空卡槽"/g)).toHaveLength(3)
+    const html=render(<BottomLordDock g={g} open={noop} card={noop}/>)
+    for(const s of ['行动','逛逛','情报网','人物','unread','精力','林澄'])expect(html).toContain(s)
+    expect(html).not.toContain('aria-label="牌局"')
+    expect(html.match(/data-slot="/g)).toHaveLength(3)
   })
-  it('逛逛、品阶揭晓、双线行动、邮箱与五维档案',()=>{
-    const g=game(),props={g,send:noop,close:noop}
+  it('逛逛含今晚去哪玩、约见、情报网与五维档案',()=>{
+    const g=game(),props={g,send:noop,close:noop,goStroll:noop}
     const views=[
-      [render(<Stroll {...props}/>),'高级商场','前滩滨江健身会所','定制西装'],
-      [render(<RevealNpc n={roster[0]} close={noop}/>),'rank-red','顾秉诚','联络公司'],
-      [render(<Actions {...props}/>),'约见人物','拜访公司','小周'],
+      [render(<Stroll {...props}/>),'今晚去哪玩','商K','牌局','陆家嘴','前滩','金融咖啡圆桌','此区人物'],
+      [render(<Actions {...props}/>),'约见','小周'],
       [render(<Mailbox {...props} locate={noop}/>),'市场与事件','人物往来','月度账单'],
-      [render(<Profile {...props} home={noop} crt={false} toggleCrt={noop}/>),'36 人物图鉴','54 行动卡图鉴','五维雷达']
+      [render(<Profile {...props}/>),'上海滩名录','主角档案']
     ]
     for(const [html,...labels] of views){clean(html);for(const s of labels)expect(html).toContain(s)}
   })
-  it('图鉴分页保留人物等级、公司徽标与行动卡收集进度',()=>{
-    const g=game(), people=render(<Roster g={g}/>), collection=render(<Collection g={g}/>)
-    expect(people.match(/class="card-tile rank-/g)).toHaveLength(6)
-    expect(people).toContain('公司联络人');expect(people).toContain('亲密度')
-    expect(collection.match(/class="collection-card tier-/g)).toHaveLength(6)
-    expect(collection).toContain('<progress');expect(collection).toContain('max="54"')
-  })
-  it('牌局三选一、3 换 1 对比、主动用卡和回收',()=>{
-    const g=game();startHand(g)
-    expect(render(<PokerTable g={g} send={noop}/>)).toContain('定牌选奖')
-    reveal(g)
-    const offers=render(<PokerTable g={g} send={noop}/>)
-    for(const id of g.table!.offers)expect(offers).toContain(itemById[id].name)
-    g.inventory=['fee','eye','shield'];g.pendingCard='coffee'
+  it('手牌替换按品质返还现金、推类卡显示双向推涨打压按钮',()=>{
+    const g=game()
+    g.inventory=['fee','ignite','shield'];g.pendingCard='coffee'
     const html=render(<ReplaceDialog g={g} send={noop}/>)
     expect(html.match(/class="card-face tier-/g)).toHaveLength(4)
-    for(const s of ['3 换 1','回收新卡','+2 精力'])expect(html).toContain(s)
-    expect(render(<CardDialog g={g} slot={1} target="cn2" send={noop} close={noop}/>)).toContain('对当前标的使用')
+    for(const s of ['替换行动卡','直接回收新卡','¥500'])expect(html).toContain(s)
+    const pushHtml=render(<CardDialog g={g} slot={1} target="cn2" send={noop} close={noop}/>)
+    expect(pushHtml).toContain('推涨 ▲')
+    expect(pushHtml).toContain('打压 ▼')
+    expect(pushHtml).toContain('回收换现')
   })
   it('结算单逐项列出收入、支出、两项净额与五维成长',()=>{
     const g=game();nextMonth(g)
     const html=render(<MonthlyDialog bill={g.pendingStatement!} confirm={noop}/>)
-    for(const s of ['2008年11月','薪资','固收息','房租收入','交易盈亏','额外收入','生活费','房租','月供','融资融券息','消费','装备','手续费','牌局','本月净现金流','净资产变动','五维成长','确认账单 · 进入下月'])expect(html).toContain(s)
+    for(const s of ['2008年11月','薪资','股票股息','固收票息','房租收入','交易盈亏','额外收入','生活费','房租','月供','融资融券息','消费','装备','手续费','牌局','本月净现金流','净资产变动','五维成长','确认账单 · 进入下月'])expect(html).toContain(s)
+    for(const s of ['资产表现结算','个人收支明细','持仓浮动盈亏','内股','外股','固收','大宗/币','藏品/房产','本月回报'])expect(html).toContain(s)
+    expect(html).not.toContain('全年总结')
     clean(html)
   })
+  it('十二月结算与归档邮件默认展示全年，保留月度页签与跨年确认',()=>{
+    const g=game()
+    nextMonth(g);confirmStatement(g);nextMonth(g)
+    const html=render(<MonthlyDialog bill={g.pendingStatement!} confirm={noop}/>)
+    for(const s of ['2008 年度综合结算','确认账单 · 进入下年','全年净现金流','年度收益率'])expect(html).toContain(s)
+    confirmStatement(g)
+    const bill=g.inbox.filter(m=>m.statement).at(-1)!.statement!
+    const archived=render(<Statement bill={bill}/>)
+    expect(archived).toContain('aria-pressed="true">2008 全年总结')
+    expect(archived).toContain('aria-pressed="false">12 月明细')
+    expect(archived).toContain('覆盖 2 个月')
+    const legacy=render(<Statement bill={{...bill,annual:undefined,assetPerformance:undefined}}/>)
+    expect(legacy).toContain('此历史账单未记录资产表现明细')
+    expect(legacy).toContain('本月净现金流')
+  })
 })
+
+it('低精力行动栏按实际消耗标红，交易台直接下单',()=>{
+  const g=game()
+  g.energy=0
+  const html=render(<BottomLordDock g={g} open={noop} card={noop}/>)
+  expect(html.match(/class="up">1⚡/g)).toHaveLength(2)
+  const desk=render(<LeftTradingDesk g={g} a={assets[0]} send={noop}/>)
+  expect(desk).not.toMatch(/策略交易台|杠杆|用卡/)
+})
+
+it('进行中商K会话存档与读档保持种子与陪侍一致',()=>{
+  const g=reduceGame(game(),{type:'START_MINIGAME',kind:'ktv',tier:'normal'})
+  const disk={version:2,...recordGame(loadArchive(),g)}
+  const restored=loadArchive({getItem:k=>k===SAVE_KEY?JSON.stringify(disk):null,setItem:noop,removeItem:noop}).game!
+  expect(restored.activeMinigame).toEqual(g.activeMinigame)
+  expect([restored.ktvLeft,restored.energy]).toEqual([g.ktvLeft,g.energy])
+})
+
+it.skipIf(!browserPath)('实机切换面板、定位未读、显示消费反馈及一键成交',async()=>{
+  await withBrowser(async page=>{
+    const resume=async(fixture:ReturnType<typeof game>)=>{
+      const archive=JSON.stringify({version:2,game:fixture,history:[],crt:false})
+      await page.evaluate("localStorage.setItem('shanghaitan-v2-core',"+JSON.stringify(archive)+")")
+      await page.command('Page.reload')
+      await page.click('.title-actions [data-action="resume"]')
+    }
+    const snapEntry=async(name:string,width:number)=>{
+      if(!process.env.SHGS_UI_REVIEW)return
+      await page.evaluate('document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))).then(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))))')
+      const shot=await page.command('Page.captureScreenshot',{format:'png'}) as {data:string}
+      await writeFile('docs/ui-review/t023-'+name+'-'+width+'.png',Buffer.from(shot.data,'base64'))
+    }
+    // T023: Title & Character Selection flow, origin->avatar/age/scene sync, age bounds
+    await page.wait("document.querySelector('.entry-title')")
+    await snapEntry('title',1280)
+    await page.command('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false})
+    await snapEntry('title',844)
+    await page.command('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false})
+    await page.click('.title-actions [data-action="new"]')
+    await page.wait("document.querySelector('.entry-select')")
+    for(const id of Object.keys(origins) as OriginId[]){
+      await page.click('.origin-card[data-origin="'+id+'"]')
+      const o=origins[id]
+      const state=await page.evaluate(`({
+        src: document.querySelector('.hero-figure')?.getAttribute('src'),
+        scene: document.querySelector('.stage-scene-now')?.getAttribute('src'),
+        age: Number(document.querySelector('.age-value')?.textContent),
+        overflowY: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+      })`) as {src:string;scene:string;age:number;overflowY:boolean}
+      expect(state.src).toBe('./art/avatar_'+o.avatars.m+'.png')
+      expect(state.scene).toBe(o.scene)
+      expect(state.age).toBe(o.defaultAge)
+      expect(state.overflowY).toBe(false)
+      await snapEntry(id,1280)
+    }
+    // Verify gender switch updates portrait and age stepper enforces min/max bounds on prodigy (14-18)
+    await page.click('.gender-switch button:nth-child(2)')
+    expect(await page.evaluate("document.querySelector('.hero-figure')?.getAttribute('src')")).toBe('./art/avatar_prodigy_f.png')
+    for(let i=0;i<2;i++)await page.click('[aria-label="减少年龄"]')
+    expect(await page.evaluate("Number(document.querySelector('.age-value')?.textContent)")).toBe(14)
+    expect(await page.evaluate("document.querySelector('[aria-label=减少年龄]')?.disabled")).toBe(true)
+    for(let i=0;i<4;i++)await page.click('[aria-label="增加年龄"]')
+    expect(await page.evaluate("Number(document.querySelector('.age-value')?.textContent)")).toBe(18)
+    expect(await page.evaluate("document.querySelector('[aria-label=增加年龄]')?.disabled")).toBe(true)
+    await page.click('.gender-switch button:nth-child(1)')
+    // Short screen 844x390 check & screenshots for all 6 origins
+    await page.command('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false})
+    for(const id of Object.keys(origins) as OriginId[]){
+      await page.click('.origin-card[data-origin="'+id+'"]')
+      expect(await page.evaluate("document.documentElement.scrollHeight <= document.documentElement.clientHeight")).toBe(true)
+      await snapEntry(id,844)
+    }
+    await page.command('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false})
+    let fixture=game()
+    for(let bar=0;bar<6;bar++)fixture=reduceGame(fixture,{type:'tick'})
+    fixture.inventory=['coffee','takeover']
+    fixture.collection=[...fixture.inventory]
+    await resume(fixture)
+    await page.wait("document.querySelector('.terminal')")
+    await page.click('.clock .play')
+    await page.click('.orders .long')
+    await page.wait("document.querySelector('.orders')?.textContent.includes('一键平仓')")
+    expect(await page.evaluate("document.querySelector('.orders').textContent")).toBe('加仓一键平仓')
+    const dock=(name:string)=>'.actions [aria-label="'+name+'"]'
+    const unread=await page.evaluate("JSON.parse(localStorage.getItem('shanghaitan-v2-core')).game.inbox.filter(m=>!m.read).at(-1).title")
+    await page.click(dock('行动'))
+    await page.click(dock('情报网'))
+    await page.wait("document.querySelector('.panel-shell[aria-label=情报网]')")
+    expect(await page.evaluate("document.querySelector('.mail-reader h3').textContent")).toBe(unread)
+    await page.click(dock('情报网'))
+    await page.wait("!document.querySelector('.panel-shell')")
+    await page.click(dock('逛逛'))
+    await page.click('.venue-card:enabled')
+    await page.wait("document.querySelector('.panel-toast')?.textContent.includes('花费')")
+    expect(await page.evaluate("document.querySelector('.paused-label').textContent")).toBe('Ⅱ 行情暂停中')
+    const snap=async(name:string,width:number)=>{
+      const prefix = process.env.SHGS_T027_REVIEW ? 't027-' : process.env.SHGS_T026_REVIEW ? 't026-after-' : process.env.SHGS_T024_REVIEW ? 't024-' : process.env.SHGS_UI_REVIEW ? 't022-' : ''
+      if(!prefix)return
+      await page.evaluate('document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{}))))')
+      const shot=await page.command('Page.captureScreenshot',{format:'png'}) as {data:string}
+      await writeFile('docs/ui-review/'+prefix+name+'-'+width+'.png',Buffer.from(shot.data,'base64'))
+    }
+    await page.click(dock('逛逛'))
+    await page.wait("!document.querySelector('.panel-shell')")
+    // 若逛逛触发了城市事件，等待对话框渲染后正常处理完毕再继续主流程
+    if (await page.evaluate("!!JSON.parse(localStorage.getItem('shanghaitan-v2-core'))?.game?.pendingCityEvent")) {
+      await page.wait("!!document.querySelector('.city-choice-btn')")
+      if (process.env.SHGS_T024_REVIEW) await snap('city-event', 1280)
+      await page.click('.city-choice-btn')
+      await page.wait("!document.querySelector('.city-choice-btn')")
+    }
+    if(process.env.SHGS_UI_REVIEW||process.env.SHGS_T024_REVIEW||process.env.SHGS_T026_REVIEW||process.env.SHGS_T027_REVIEW)await page.wait("!document.querySelector('.toast')")
+    for(const [width,height] of [[1280,720],[844,390]]){
+      await page.command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
+      expect(await page.evaluate("Math.round(document.querySelector('.dock').getBoundingClientRect().height)")).toBeLessThanOrEqual(width===1280?84:56)
+      await snap('main',width)
+      for(const [id,name,aria] of [['action','行动','约见'],['mail','情报网','情报网'],['profile','人物','人物'],['stroll','逛逛','逛逛']]){
+        await page.click(dock(name))
+        await page.wait("document.querySelector('.panel-shell[aria-label="+aria+"]')")
+        await page.wait("document.querySelector('.panel-shell').getBoundingClientRect().bottom<=document.querySelector('.dock').getBoundingClientRect().top")
+        await snap(id,width)
+      }
+      await page.click(dock('逛逛'))
+      await page.wait("!document.querySelector('.panel-shell')")
+
+      // T027 用卡目标高亮与双向推涨/打压按钮截图
+      await page.click('.hand-slot[data-slot="1"] .hand-card-btn')
+      await page.wait("!!document.querySelector('.card-use-stage')")
+      await snap('card-use',width)
+      await page.click('.card-use-stage .panel-close')
+      await page.wait("!document.querySelector('.card-use-stage')")
+
+      // T027 商K 直接选人界面截图
+      await page.click(dock('逛逛'))
+      await page.wait("!!document.querySelector('.tonight-card.is-ktv')")
+      await page.click('.tonight-card.is-ktv')
+      await page.wait("!!document.querySelector('.ktv-roster-grid')")
+      await snap('ktv-tiers',width)
+      await page.click('.ktv-stage .panel-close')
+      await page.wait("!document.querySelector('.ktv-stage')")
+    }
+    // T027 实机进入一场商K吹牛骰子与一场梦幻扎金花牌局
+    await page.command('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false})
+    await page.click(dock('逛逛'))
+    await page.wait("!!document.querySelector('.tonight-card.is-ktv')")
+    await page.click('.tonight-card.is-ktv')
+    await page.wait("!!document.querySelector('.ktv-start-btn:enabled')")
+    await page.click('.ktv-start-btn:enabled')
+    await page.wait("!!document.querySelector('.ktv-arena')")
+    await snap('ktv-match',1280)
+    await page.click('.mg-forfeit')
+    await page.wait("!!document.querySelector('.reward[data-stage=ready]')")
+    await page.click('.reward-option:enabled')
+    await page.wait("!document.querySelector('.reward')")
+
+    await page.click(dock('逛逛'))
+    await page.wait("!!document.querySelector('.tonight-card.is-table')")
+    await page.click('.tonight-card.is-table')
+    await page.wait("!!document.querySelector('.mz-stage')")
+    await page.click('.mz-hand-row button:enabled')
+    await page.wait("!!document.querySelector('.mz-hand-row button:enabled')")
+    await page.click('.mz-hand-row button:enabled')
+    await page.wait("!!document.querySelector('.mz-open-tiers')")
+    await snap('mengzha-open',1280)
+    await page.command('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:1,mobile:false})
+    await snap('mengzha-open',844)
+    await page.click('.mz-confirm-open')
+    await page.wait("!!document.querySelector('.mz-settled-bar button')")
+    await page.click('.mz-settled-bar button')
+    await page.wait("!!document.querySelector('.reward[data-stage=ready]')")
+  })
+},90000)

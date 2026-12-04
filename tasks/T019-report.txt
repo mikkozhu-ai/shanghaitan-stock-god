@@ -1,0 +1,7 @@
+已重绘指定的三张立绘，并与男 1 并排目检通过。三张均为 `512×512`、24 位 RGB PNG，人物高 `452px`，水平居中，上下各留 `30px`，四边均为 `#0F1814`。
+
+| 文件 | 大小 |
+|---|---:|
+| [avatar_coder.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_coder.png>) | 63,502 字节 |
+| [avatar_broker.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_broker.png>) | 64,001 字节 |
+| [avatar_host.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_host.png>) | 49,523 字节 |

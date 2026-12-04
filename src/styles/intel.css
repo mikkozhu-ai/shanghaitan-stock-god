@@ -1,0 +1,514 @@
+/* 信息系统 V2：交易台情报条 / 热力格角标 / 约见与情报卡 / 情报簿 / 新闻四段 / 宏观月报 / 量化报告 */
+
+/* 1. 交易台情报条（最多 3 行可见，超出条内滚动） */
+.intel-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  max-height: 68px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-0);
+}
+.intel-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 18px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+}
+button.intel-strip-row {
+  width: 100%;
+  padding: 1px 2px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  text-align: left;
+}
+button.intel-strip-row:hover {
+  background: var(--bg-2);
+}
+.intel-strip-row.intel-flash {
+  animation: intel-gold-flash 1.2s steps(4);
+}
+@keyframes intel-gold-flash {
+  0%, 40% { background: color-mix(in srgb, var(--gold) 32%, var(--bg-1)); color: var(--gold-hi); }
+  100% { background: transparent; }
+}
+.strip-avatar {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.strip-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.strip-tag {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 2px;
+  font-size: 11px;
+  flex: none;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+.strip-tag.news { color: var(--gold-hi); border-color: var(--gold-lo); }
+.strip-tag.card.tier-1 { color: var(--ink-2); }
+.strip-tag.card.tier-2 { color: #5EA6D8; border-color: #365C7A; }
+.strip-tag.card.tier-3 { color: #7AA0C7; border-color: #466080; }
+.strip-tag.card.tier-4 { color: var(--gold); border-color: var(--gold-lo); }
+.strip-tag.card.tier-5 { color: var(--gold-hi); border-color: var(--gold); }
+.strip-tag.card.tier-6 { color: var(--up); border-color: #8B3428; }
+.strip-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.strip-meta {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 11px;
+}
+.strip-warn {
+  margin-left: 3px;
+  padding: 0 3px;
+  background: var(--up);
+  color: var(--bg-0);
+  font-weight: bold;
+}
+
+/* 2. 热力格右下角情报角标 */
+.quote { position: relative; }
+.tile-intel-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin-left: auto;
+  pointer-events: none;
+}
+.tile-intel-badges i {
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1;
+  padding: 1px 2px;
+  background: color-mix(in srgb, var(--bg-0) 84%, transparent);
+  border: 1px solid var(--line-dim);
+}
+.tile-intel-badges .ib-news { color: var(--gold); border-color: var(--gold-lo); }
+.tile-intel-badges .ib-conflict { color: var(--gold-hi); border-color: var(--gold); }
+.tile-intel-badges .ib-npc.up { color: var(--up); }
+.tile-intel-badges .ib-npc.down { color: var(--down); }
+.tile-intel-badges .ib-card.tier-1 { color: var(--ink-2); }
+.tile-intel-badges .ib-card.tier-2 { color: #5EA6D8; }
+.tile-intel-badges .ib-card.tier-3 { color: #7AA0C7; }
+.tile-intel-badges .ib-card.tier-4 { color: var(--gold); }
+.tile-intel-badges .ib-card.tier-5 { color: var(--gold-hi); }
+.tile-intel-badges .ib-card.tier-6 { color: var(--up); }
+
+/* 3. 行动面板 · 约见页 */
+.action-contact-list .filter-desk-btn {
+  width: 100%;
+  font-size: 12px;
+  padding: 5px 7px;
+  text-align: left;
+  margin-bottom: 4px;
+}
+.contact-wrap {
+  border-left: 3px solid var(--ink-3);
+}
+.contact-wrap.tier-bar-normal { border-left-color: #6E7B72; }
+.contact-wrap.tier-bar-blue { border-left-color: #5EA6D8; }
+.contact-wrap.tier-bar-purple { border-left-color: #7C92C4; }
+.contact-wrap.tier-bar-gold { border-left-color: var(--gold); }
+.contact-wrap.tier-bar-red { border-left-color: var(--up); }
+.contact-wrap.is-cooldown { opacity: .55; }
+
+.meeting-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.meeting-hero {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.meeting-portrait {
+  width: 84px;
+  height: 112px;
+  flex: none;
+  padding: 2px;
+  background: var(--bg-0);
+  overflow: hidden;
+}
+.meeting-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  image-rendering: auto;
+}
+.meeting-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.meeting-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.meeting-name-row h3 {
+  font-size: 20px;
+  color: var(--gold-hi);
+}
+.meeting-stats-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--ink);
+}
+.meeting-beats {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.beat-pill {
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.beat-pill.is-current {
+  border-color: var(--gold);
+  color: var(--gold-hi);
+}
+
+.dialogue-box {
+  padding: 10px 12px;
+  background: var(--bg-0);
+  border: 1px solid var(--gold-lo);
+  cursor: pointer;
+  min-height: 54px;
+}
+.dialogue-box p {
+  font: 14px/1.6 var(--sans);
+  color: var(--ink);
+}
+.dialogue-caret {
+  display: inline-block;
+  margin-left: 3px;
+  color: var(--gold-hi);
+  animation: caret-blink .8s steps(2) infinite;
+}
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.topic-grid .list-row {
+  min-height: 44px;
+  padding: 6px;
+}
+.topic-grid .row-copy strong {
+  font-size: 12px;
+}
+
+.asset-picker {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg-0);
+}
+.asset-picker-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.asset-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* 4. 情报卡（从对话框递出） */
+.intel-card {
+  padding: 9px 10px;
+  background: var(--bg-0);
+  border-left: 4px solid var(--gold);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: intel-card-slide 200ms steps(4) both;
+}
+.intel-card.dir-up { border-left-color: var(--up); }
+.intel-card.dir-down { border-left-color: var(--down); }
+.intel-card.dir-flat { border-left-color: var(--gold); }
+@keyframes intel-card-slide {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.intel-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.intel-card-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.intel-avatar {
+  width: 22px;
+  height: 22px;
+  display: inline-block;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.intel-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.intel-conf {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold-hi);
+  font-size: 12px;
+}
+.intel-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.intel-arrows { font-size: 14px; font-weight: bold; }
+.intel-tag {
+  padding: 1px 5px;
+  font-size: 11px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+.intel-tag.warn { color: var(--bg-0); background: var(--up); border-color: var(--up); }
+.intel-card-quote {
+  font: 13px/1.55 var(--sans);
+  color: var(--ink);
+}
+.intel-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* 5. 情报簿页 */
+.intel-book {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.intel-book-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.intel-asset-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.intel-asset-select select {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  padding: 3px 6px;
+}
+.intel-book-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+}
+.intel-book-list .src-glyph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  color: var(--gold-hi);
+}
+.intel-detail-card {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-0);
+}
+.intel-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.intel-detail-head h3 { font-size: 18px; color: var(--gold-hi); margin-top: 3px; }
+.intel-status-pill {
+  padding: 2px 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--gold-lo);
+  color: var(--gold-hi);
+  white-space: nowrap;
+}
+.intel-detail-quote { font: 14px/1.6 var(--sans); color: var(--ink); }
+.intel-detail-meta { font-size: 12px; color: var(--ink-2); }
+.intel-detail-chart { display: flex; flex-direction: column; gap: 3px; }
+.intel-spark { width: 100%; max-width: 240px; height: 42px; background: var(--bg-1); border: 1px solid var(--line-dim); }
+.intel-book-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+/* 6. 邮箱新闻四段结构 */
+.news-structured {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  margin-top: 6px;
+  background: var(--bg-0);
+}
+.news-structured > div {
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+.news-structured dt { color: var(--gold); font-weight: bold; }
+.news-structured dd { font: 14px/1.55 var(--sans); color: var(--ink); }
+.news-arrow { color: var(--gold); margin: 0 4px; }
+.news-impacts { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--px); }
+.news-impact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.news-live { color: var(--gold-hi); font-family: var(--px); }
+.news-done { color: var(--ink-2); font-family: var(--px); }
+
+/* 7. 宏观月报（月度结算单第二页签） */
+.report-top-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.macro-report {
+  padding: 12px;
+  background: var(--bg-0);
+}
+.macro-report h3 {
+  font-size: 18px;
+  color: var(--gold-hi);
+  margin-bottom: 10px;
+}
+.macro-report-dl {
+  display: grid;
+  gap: 10px;
+}
+.macro-report-dl > div {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+.macro-report-dl dt { color: var(--gold); }
+.macro-report-dl dd { font: 14px/1.6 var(--sans); color: var(--ink); }
+.macro-cat-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.macro-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  font-family: var(--px);
+}
+.macro-timeline em { font-style: normal; color: var(--gold); }
+
+/* 8. 量化报告弹窗 */
+.quant-report { display: flex; flex-direction: column; gap: 8px; }
+.quant-sub { color: var(--gold); }
+.quant-summary { font: 14px/1.55 var(--sans); color: var(--ink); }
+.quant-rows {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  display: grid;
+  gap: 4px;
+  background: var(--bg-0);
+}
+.quant-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.quant-path { padding: 6px 8px; background: var(--bg-0); }
+.quant-path svg { width: 100%; height: 44px; display: block; margin-top: 4px; }
+
+/* 9. 手机横屏紧凑适配（844x390） */
+@media (max-height: 520px) {
+  .intel-strip { max-height: 44px; padding: 2px 4px; }
+  .intel-strip-row { min-height: 15px; font-size: 11px; }
+  .meeting-portrait { width: 52px; height: 62px; }
+  .meeting-name-row h3 { font-size: 15px; }
+  .dialogue-box { padding: 6px 8px; min-height: 36px; }
+  .dialogue-box p { font-size: 12px; line-height: 1.4; }
+  .topic-grid { gap: 3px; }
+  .topic-grid .list-row { min-height: 32px; padding: 4px; }
+  .intel-card { padding: 6px 8px; gap: 4px; }
+  .intel-book-filters { padding: 4px 6px; gap: 6px; }
+  .macro-report-dl > div { grid-template-columns: 7em minmax(0, 1fr); }
+}

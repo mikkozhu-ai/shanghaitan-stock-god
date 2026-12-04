@@ -1,59 +1,292 @@
-import { useState, type FormEvent } from 'react'
-import { assetById } from '../sim/model'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { categories } from '../content/assets'
+import { avatarFaceBox, origins, type Gender, type OriginId } from '../content/origins'
+import { statKeys, statRules, type Stat } from '../content/places'
 import { npcById } from '../content/roster'
-import { Radar, PixelIcon } from './Visuals'
-import { scenes, type ShanghaiScene } from '../content/scenes'
-import { origins, portraits, type Avatar, type OriginId } from '../content/origins'
+import { sceneList, type ShanghaiScene } from '../content/scenes'
 import { stamp } from '../sim/macro'
-import type { Profile } from '../sim/model'
+import { assetById, type Profile } from '../sim/model'
+import { startingAge } from '../sim/state'
+import { salaryMultiplier } from '../sim/stats'
 import type { Archive } from '../sim/storage'
-import { Pager } from './Pager'
 import { Dialog } from './Dialog'
-import { avatarPath, yuan } from './format'
+import { avatarPath, faceBoxImgStyle, yuan } from './format'
+import { PixelIcon, statNames } from './Visuals'
 
-export function Entry({ archive, enter, resume }: { archive: Archive; enter: (p: Profile) => void; resume: () => void }) {
-  const [scene, setScene] = useState<ShanghaiScene>(scenes.bund)
+const originIds = Object.keys(origins) as OriginId[]
+const shortStamp = (week: number) => stamp(week).replace(' · ', ' ')
+
+export function Entry({
+  archive, enter, resume, initialScreen = 'title',
+}: {
+  archive: Archive
+  enter: (p: Profile) => void
+  resume: () => void
+  initialScreen?: 'title' | 'select'
+}) {
+  const [titleScene] = useState<ShanghaiScene>(() => sceneList[Math.floor(Math.random() * sceneList.length)])
+  const [screen, setScreen] = useState<'title' | 'select'>(initialScreen)
   const [origin, setOrigin] = useState<OriginId>('coder')
-  const [avatar, setAvatar] = useState<Avatar>('coder')
+  const [prevScene, setPrevScene] = useState<string>(origins.coder.scene)
+  const [gender, setGender] = useState<Gender>('m')
   const [name, setName] = useState('')
-  const [age, setAge] = useState('25')
+  const [age, setAge] = useState(origins.coder.defaultAge)
+  const [rule, setRule] = useState<Stat | ''>('')
   const [panel, setPanel] = useState<'' | 'history' | 'replace'>('')
-  const [historyPage, setHistoryPage] = useState(0)
+
+  const holdTimeout = useRef<number | null>(null)
+  const holdInterval = useRef<number | null>(null)
   const o = origins[origin]
-  const begin = () => enter({ origin, avatar, name: name.trim() || '沪上客', age: Number(age) })
+  const avatar = o.avatars[gender]
+
+  function stopHold() {
+    if (holdTimeout.current !== null) { clearTimeout(holdTimeout.current); holdTimeout.current = null }
+    if (holdInterval.current !== null) { clearInterval(holdInterval.current); holdInterval.current = null }
+  }
+  useEffect(() => stopHold, [])
+
+  function chooseOrigin(id: OriginId) {
+    if (id === origin) return
+    setPrevScene(origins[origin].scene)
+    setOrigin(id)
+    setAge(origins[id].defaultAge)
+    setRule('')
+  }
+
+  function stepAge(delta: number) {
+    setAge(cur => Math.min(o.maxAge, Math.max(o.minAge, cur + delta)))
+  }
+
+  function startHold(delta: number) {
+    stopHold()
+    holdTimeout.current = window.setTimeout(() => {
+      holdInterval.current = window.setInterval(() => {
+        setAge(cur => {
+          const next = Math.min(o.maxAge, Math.max(o.minAge, cur + delta))
+          if (next === cur) stopHold()
+          return next
+        })
+      }, 75)
+    }, 340)
+  }
+
+  const begin = () => enter({
+    origin,
+    avatar,
+    name: name.trim() || '沪上客',
+    age: startingAge(origin, age),
+  })
+
   function submit(e: FormEvent) {
     e.preventDefault()
     if (archive.game && !archive.game.ended) setPanel('replace')
     else begin()
   }
-  return <main className="entry">
-    <section className="night">
-      <img className="city" src={scene.src} alt={scene.landmark + '像素夜景'} />
-      <div className="night-shade" />
-      <div className="mast"><PixelIcon name="skyline"/><span>{scene.landmark}</span></div>
-      <div className="night-caption"><h1>上海滩股神</h1></div>
-      <div className="scene-picker" role="group" aria-label="切换上海地标">
-        {Object.values(scenes).map(place => <button key={place.src} type="button" aria-pressed={scene === place}
-          onClick={() => setScene(place)}>{place.label}</button>)}
-      </div>
-    </section>
-    <form className="entry-form" onSubmit={submit}>
-      <div className="entry-heading"><h2>入场档案</h2><button type="button" className="text-button" onClick={() => setPanel('history')}>历史战绩 ↗</button></div>
-      <div className="identity"><label>称呼<input maxLength={10} value={name} placeholder="沪上客" onChange={e => setName(e.target.value)} /></label>
-        <label>年龄<input required type="number" min={18} max={45} step={1} value={age} onChange={e => setAge(e.target.value)} /></label></div>
-      <fieldset><legend>人物肖像</legend><div className="portraits">{portraits.map(p => <button type="button" key={p.id} title={p.name}
-        aria-label={p.name} aria-pressed={avatar === p.id} onClick={() => setAvatar(p.id)}><img src={avatarPath(p.id)} alt="" /></button>)}</div></fieldset>
-      <fieldset><legend>开局出身</legend><div className="origins">{(Object.keys(origins) as OriginId[]).map(id =>
-        <button type="button" key={id} aria-pressed={origin === id} onClick={() => setOrigin(id)}>{origins[id].name}</button>)}</div></fieldset>
-      <div className="origin-preview"><Radar stats={o.stats}/><div><small>初始现金</small><strong>{yuan(o.cash)}</strong>
-        <span>{o.home ? assetById[o.home].name : '租住上海'} · 月薪 {yuan(o.income)}</span>
-        <div className="friends">{o.contacts.map(id => <span key={id}><img src={npcById[id].portrait} alt=""/>{npcById[id].name}</span>)}</div></div></div>
-      <div className="entry-submit">{archive.game && <button type="button" onClick={resume}>{archive.game.ended ? '查阅终刊' : '继续存档'}<small>{stamp(archive.game.week)}</small></button>}
-        <button className="gold" type="submit">入场开盘 <span>→</span></button></div>
-    </form>
-    {panel === 'replace' && <Dialog title="另立档案" close={() => setPanel('')}><p>当前进度为 {archive.game?.person.name} 的 {stamp(archive.game!.week)}。新档案将覆盖这局进度。</p>
-      <button className="gold" onClick={begin}>建立新档案</button></Dialog>}
-    {panel === 'history' && <Dialog title="历史战绩" close={() => setPanel('')}><div className="records">
-      {archive.history.length ? archive.history.slice(historyPage*5, (historyPage+1)*5).map(r => <article key={r.id}><b>{r.name} · {r.title}</b><strong>{yuan(r.worth)}</strong></article>) : <p>首份战绩将于收官后归档。</p>}</div><Pager page={historyPage} size={5} count={archive.history.length} go={setHistoryPage}/></Dialog>}
-  </main>
+
+  const hasSave = Boolean(archive.game)
+  const monthlyIncome = Math.round(o.income * salaryMultiplier(o.stats.ability, 0))
+  const housing = o.home ? assetById[o.home].name : origin === 'prodigy' ? '随家人居住' : '租住上海'
+  const benefits = o.benefit.split(' · ')
+
+  return (
+    <main className={'entry ' + (screen === 'title' ? 'entry-title' : 'entry-select')}>
+      {screen === 'title' ? (
+        <>
+          <img className="title-city" src={titleScene.src} alt={titleScene.landmark + '像素夜景'} />
+          <div className="title-shade" aria-hidden="true" />
+          <div className="title-mast"><PixelIcon name="skyline" /><span>{titleScene.landmark}</span></div>
+          <section className="title-hero">
+            <h1>上海滩股神</h1>
+            <div className="title-actions">
+              {archive.game && (
+                <button type="button" className="px-raised entry-cta" data-action="resume" onClick={resume}>
+                  {archive.game.ended ? '查阅终刊' : '继续'} · {shortStamp(archive.game.week)}
+                </button>
+              )}
+              <button
+                type="button"
+                className={'px-raised' + (hasSave ? '' : ' entry-cta')}
+                data-action="new"
+                onClick={() => setScreen('select')}
+              >
+                新开一局
+              </button>
+              <button type="button" className="px-raised" data-action="history" onClick={() => setPanel('history')}>
+                历史战绩
+              </button>
+            </div>
+          </section>
+        </>
+      ) : (
+        <form className="select-form" noValidate onSubmit={submit}>
+          <div className="stage-bg" aria-hidden="true">
+            <img className="stage-scene stage-scene-prev" src={prevScene} alt="" />
+            <img key={o.scene} className="stage-scene stage-scene-now" src={o.scene} alt="" />
+            <div className="stage-shade" />
+          </div>
+
+          <section className="entry-stage" aria-label="主角形象">
+            <button type="button" className="px-raised back-btn" onClick={() => { setRule(''); setScreen('title') }}>
+              ← 返回
+            </button>
+            <div className="hero-wrap">
+              <div className="hero-shadow" aria-hidden="true" />
+              <img
+                key={origin + '-' + gender}
+                className="hero-figure"
+                src={avatarPath(avatar)}
+                alt={o.name + (gender === 'm' ? '男' : '女') + '主角全身立绘'}
+              />
+            </div>
+            <div className="gender-switch" role="group" aria-label="选择性别">
+              <button type="button" className="px-raised" aria-pressed={gender === 'm'} onClick={() => setGender('m')}>
+                ♂ 男
+              </button>
+              <button type="button" className="px-raised" aria-pressed={gender === 'f'} onClick={() => setGender('f')}>
+                ♀ 女
+              </button>
+            </div>
+          </section>
+
+          <section className="entry-identity" aria-label="称呼与年龄">
+            <label className="id-name">
+              <span>称呼</span>
+              <input maxLength={10} value={name} placeholder="沪上客" onChange={e => setName(e.target.value)} />
+            </label>
+            <div className="id-age">
+              <span>年龄</span>
+              <div className="age-stepper">
+                <button
+                  type="button"
+                  className="px-raised age-step"
+                  aria-label="减少年龄"
+                  disabled={age <= o.minAge}
+                  onClick={() => stepAge(-1)}
+                  onPointerDown={() => startHold(-1)}
+                  onPointerUp={stopHold}
+                  onPointerLeave={stopHold}
+                  onPointerCancel={stopHold}
+                >−</button>
+                <output className="age-value px-inset" aria-label="年龄">{age}</output>
+                <button
+                  type="button"
+                  className="px-raised age-step"
+                  aria-label="增加年龄"
+                  disabled={age >= o.maxAge}
+                  onClick={() => stepAge(1)}
+                  onPointerDown={() => startHold(1)}
+                  onPointerUp={stopHold}
+                  onPointerLeave={stopHold}
+                  onPointerCancel={stopHold}
+                >+</button>
+                <small className="age-range">{o.minAge}–{o.maxAge}</small>
+              </div>
+            </div>
+          </section>
+
+          <section className="entry-builder">
+            <div className="builder-head">
+              <h2>开局出身</h2>
+              <div className="benefit-tags" aria-label="出身天赋">
+                {benefits.map(tag => <span key={tag} className="benefit-tag">{tag}</span>)}
+              </div>
+            </div>
+
+            <div className="origin-grid" role="group" aria-label="开局出身">
+              {originIds.map(id => {
+                const item = origins[id]
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="origin-card px-raised"
+                    data-origin={id}
+                    aria-pressed={origin === id}
+                    onClick={() => chooseOrigin(id)}
+                  >
+                    <span className="face origin-face"><img src={avatarPath(item.avatars[gender])} alt="" style={faceBoxImgStyle(avatarFaceBox[item.avatars[gender]])} /></span>
+                    <span className="origin-meta">
+                      <strong className="origin-name">{item.name}</strong>
+                      <span className="origin-trait">{item.benefit.split(' · ')[0]}</span>
+                      <small className="origin-cash">{yuan(item.cash)}</small>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="origin-detail px-inset">
+              <div className="entry-stats">
+                {statKeys.map(k => {
+                  const n = o.stats[k]
+                  return (
+                    <div className="entry-stat" key={k}>
+                      <b>{statNames[k]}</b>
+                      <meter min="0" max="100" value={n} aria-label={statNames[k] + ' ' + n} />
+                      <span className="stat-num">{n}</span>
+                      <button
+                        type="button"
+                        className="px-raised stat-help"
+                        aria-label={statNames[k] + '规则'}
+                        aria-expanded={rule === k}
+                        onClick={() => setRule(rule === k ? '' : k)}
+                      >?</button>
+                    </div>
+                  )
+                })}
+                {rule && (
+                  <p className="entry-rule-tip" role="note">
+                    <b>{statNames[rule]}：</b>{statRules[rule]}
+                  </p>
+                )}
+              </div>
+
+              <div className="entry-facts">
+                <dl className="fact-list">
+                  <div><dt>{origin === 'retiree' ? '养老金' : '月收入'}</dt><dd>{yuan(monthlyIncome)}</dd></div>
+                  <div><dt>住房</dt><dd>{housing}</dd></div>
+                  <div><dt>风向</dt><dd>{categories[o.wind]}</dd></div>
+                  <div><dt>起步</dt><dd>{yuan(o.cash)}</dd></div>
+                </dl>
+                <div className="entry-contacts">
+                  <span className="contacts-label">人脉</span>
+                  <div className="contacts-list">
+                    {o.contacts.map(id => (
+                      <span key={id} className="contact-chip">
+                        <i className="face"><img src={npcById[id].portrait} alt="" style={faceBoxImgStyle(npcById[id].faceBox)} /></i>
+                        {npcById[id].name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="entry-submit">
+            <button type="submit" className="px-raised entry-cta">
+              <span>入场开盘</span>
+              <PixelIcon name="arrow" />
+            </button>
+          </div>
+        </form>
+      )}
+
+      {panel === 'replace' && (
+        <Dialog title="另立档案" close={() => setPanel('')}>
+          <p>当前进度为 {archive.game?.person.name} 的 {stamp(archive.game!.week)}。新档案将覆盖这局进度。</p>
+          <button className="px-raised entry-cta" onClick={begin}>建立新档案</button>
+        </Dialog>
+      )}
+      {panel === 'history' && (
+        <Dialog title="历史战绩" close={() => setPanel('')}>
+          <div className="records">
+            {archive.history.length
+              ? archive.history.map(r => <article key={r.id}><b>{r.name} · {r.title}</b><strong>{yuan(r.worth)}</strong></article>)
+              : <p>首份战绩将于收官后归档。</p>}
+          </div>
+        </Dialog>
+      )}
+    </main>
+  )
 }

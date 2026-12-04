@@ -1,41 +1,102 @@
-import { useId } from 'react'
-import { BARS_PER_DAY } from '../sim/calendar'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import type { Category } from '../content/assets'
+import { BARS_PER_DAY, BARS_PER_SESSION } from '../sim/calendar'
 import type { Quote } from '../sim/model'
 import { money, change, tone } from './format'
 
-type SeriesProps = { q: Quote; bars: number; mini?: boolean }
-
-export function PriceTrace({ q, bars, mini = false }: SeriesProps) {
-  const fill = useId()
-  const values = bars ? [q.open, ...q.history.slice(-bars)] : [q.price]
-  const span = Math.max(q.open * .001, ...values.map(v => Math.abs(v - q.open))) * 1.1
-  const height = mini ? 18 : 112
-  const x = (i: number) => 3 + 294 * i / BARS_PER_DAY
-  const y = (price: number) => height / 2 - (price - q.open) / span * (height / 2 - 2)
-  const points = values.map((p, i) => x(i) + ',' + y(p)).join(' ')
-  const last = values.length - 1
-  // Round, non-scaling strokes keep the live marker circular at any aspect ratio.
-  const marker = 'M' + x(last) + ' ' + y(values[last]) + 'h.01'
-  return <svg viewBox={'0 0 300 ' + height} preserveAspectRatio="none"
-    className={(mini ? 'mini-trace ' : 'desk-trace ') + tone(change(q))}
-    role={mini ? undefined : 'img'} aria-hidden={mini || undefined}
-    aria-label={mini ? undefined : '当日分时走势，虚线为昨收价'}>
-    <defs><linearGradient id={fill} x2="0" y2="1" gradientUnits="objectBoundingBox">
-      <stop stopColor="currentColor" stopOpacity=".34"/><stop offset="1" stopColor="currentColor" stopOpacity=".025"/>
-    </linearGradient></defs>
-    {!mini && <g className="chart-grid">{[18,37,75,94].map(h => <path key={h} d={'M3 '+h+'H297'}/>)}
-      {[0,4,8,12,16].map(i => <path key={i} d={'M'+x(i)+' 2v108'}/>)}</g>}
-    <path d={'M3 '+height/2+'H297'} className="chart-basis"/>
-    <polygon points={'3,'+height+' '+points+' '+x(last)+','+height} fill={'url(#'+fill+')'}/>
-    <polyline points={points} fill="none" stroke="currentColor" strokeWidth={mini ? 1.35 : 2}
-      vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>
-    <g stroke="currentColor" strokeLinecap="round"><path d={marker} opacity=".2" strokeWidth={mini ? 5 : 10} vectorEffect="non-scaling-stroke"/>
-      <path d={marker} strokeWidth={mini ? 2 : 4} vectorEffect="non-scaling-stroke"/></g>
-  </svg>
+export interface SparkPreview {
+  kind: 'push' | 'guard'
+  /** push: 目标方向与单日预计幅度; guard: 保护价格线 */
+  direction?: 1 | -1
+  guardPrice?: number
+  label: string
 }
 
-export function SparklineSvg({ q, bars }: SeriesProps) {
-  return <div className="plot"><header><span>分时走势</span><small>昨收 {money(q.open)}</small></header>
-    <PriceTrace q={q} bars={bars}/>
-    <footer><time>09:30</time><time>13:00</time><time>15:00</time></footer></div>
+export function SparklineSvg({
+  q,
+  bars,
+  category,
+  preview,
+}: {
+  q: Quote
+  bars: number
+  category: Category
+  preview?: SparkPreview | null
+}) {
+  const plotId = useId()
+  const region = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 300, height: 112 })
+  useLayoutEffect(() => {
+    const el = region.current!
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setSize({ width: Math.max(1, width), height: Math.max(1, height) })
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const labels = category === 'global' ? ['21:30', '00:50', '04:00'] : category === 'comm' ? ['09:30', '21:30', '04:00'] : ['09:30', '13:00', '15:00']
+  const values = bars ? [q.open, ...q.history.slice(-bars)] : [q.price]
+  const extraPrices = preview?.guardPrice ? [preview.guardPrice] : []
+  const high = Math.max(q.open, ...values, ...extraPrices)
+  const low = Math.min(q.open, ...values, ...extraPrices)
+  const span = Math.max(q.open * .0001, high - q.open, q.open - low)
+  const basis = size.height / 2
+  const y = (v: number) => basis - (v - q.open) / span * Math.max(0, basis - 5)
+  const count = category === 'comm' ? BARS_PER_DAY : BARS_PER_SESSION
+  const x = (i: number) => 3 + Math.max(0, size.width - 6) * i / count
+  const last = values.length - 1
+  const points = values.map((v, i) => x(i) + ',' + y(v)).join(' ')
+
+  // 虚线预演：推类卡显示预计走势斜线，保类卡显示保护底线
+  let pushPath = ''
+  if (preview?.kind === 'push' && last < count) {
+    const dir = preview.direction ?? 1
+    const targetPrice = q.price * (1 + dir * 0.03)
+    const endY = Math.max(6, Math.min(size.height - 6, y(targetPrice)))
+    pushPath = `M${x(last)} ${y(q.price)} L${x(count)} ${endY}`
+  }
+  const guardY = preview?.kind === 'guard' && preview.guardPrice
+    ? Math.max(6, Math.min(size.height - 6, y(preview.guardPrice)))
+    : null
+
+  return (
+    <div className="plot px-inset">
+      <header>
+        <b>分时走势</b>
+        <span>{preview ? <em className={'plot-preview-tag ' + preview.kind}>{preview.label}</em> : <>昨收 {money(q.open)}</>}</span>
+      </header>
+      <div className="range-labels"><span>高 {money(high)}</span><span>低 {money(low)}</span></div>
+      <div className={'plot-body ' + tone(change(q))}>
+        <div className="plot-canvas" ref={region}>
+          <svg viewBox={`0 0 ${size.width} ${size.height}`} role="img" aria-label="当日分时走势，虚线为昨收价">
+            {[.1, .3, .7, .9].map(f => <path key={f} d={`M0 ${size.height * f}H${size.width}`} className="chart-grid" />)}
+            {[0, 1, 2, 3, 4].map(i => <path key={i} d={`M${x(i * count / 4)} 0v${size.height}`} className="chart-grid" />)}
+            <defs>
+              <clipPath id={plotId + '-up'}><rect width={size.width} height={basis} /></clipPath>
+              <clipPath id={plotId + '-down'}><rect y={basis} width={size.width} height={basis} /></clipPath>
+            </defs>
+            {(['up', 'down'] as const).map(direction => (
+              <g key={direction} className={direction} clipPath={`url(#${plotId}-${direction})`}>
+                <polygon points={`${x(0)},${basis} ${points} ${x(last)},${basis}`} fill="currentColor" opacity=".14" />
+                <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" />
+              </g>
+            ))}
+            <path d={`M0 ${basis}H${size.width}`} className="chart-basis" />
+            {pushPath && (
+              <path d={pushPath} fill="none" stroke="#D4AE62" strokeWidth="2" strokeDasharray="4 3" opacity="0.9" />
+            )}
+            {guardY !== null && (
+              <path d={`M0 ${guardY}H${size.width}`} fill="none" stroke="#A8B86A" strokeWidth="1.8" strokeDasharray="4 3" opacity="0.9" />
+            )}
+            <rect x={x(last) - 2} y={y(q.price) - 2} width="4" height="4" fill="currentColor" />
+          </svg>
+        </div>
+        <div className="axis-rail">
+          <span className="last-price" style={{ top: `clamp(.5rem, ${y(q.price)}px, calc(100% - .5rem))` }}>{money(q.price)}</span>
+        </div>
+      </div>
+      <footer>{labels.map(label => <span key={label}>{label}</span>)}</footer>
+    </div>
+  )
 }

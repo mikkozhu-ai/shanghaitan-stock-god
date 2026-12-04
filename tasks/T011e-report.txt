@@ -1,0 +1,12 @@
+已使用内置 `image_gen` 绘制并覆盖指定的 8 张角色图。逐张校验通过：均为 **512×512、24-bit RGB PNG**，人物高 452 px，上下各留 30 px，四边每个像素均为 `#0F1814`。
+
+| 角色 | 文件 | 大小（字节） |
+|---|---|---:|
+| 孙哥 | [npc_n05.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n05.png>) | 48,270 |
+| 王会计 | [npc_n06.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n06.png>) | 57,317 |
+| 阿杰 | [npc_n07.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n07.png>) | 56,587 |
+| 方姨 | [npc_n08.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n08.png>) | 49,221 |
+| 小梁 | [npc_n09.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n09.png>) | 49,400 |
+| 老吴 | [npc_n10.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n10.png>) | 61,433 |
+| 苏菲 | [npc_n11.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n11.png>) | 35,925 |
+| 老赵 | [npc_n12.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n12.png>) | 42,779 |

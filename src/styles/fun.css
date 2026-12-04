@@ -1,0 +1,444 @@
+/* T025: 爽点、反馈、里程碑、月度战报与节奏改造 */
+
+/* ── 1. 揭示时刻横幅（【预判成功】 / 【踩雷】） ── */
+.reveal-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, 86vw);
+  padding: 8px 14px;
+  text-align: left;
+  background: var(--bg-1);
+  box-shadow: 4px 4px 0 #000;
+  animation: reveal-slide .22s steps(4) both;
+}
+.reveal-banner.is-hit {
+  border-color: var(--gold-hi);
+  background: linear-gradient(90deg, #1E180B 0%, #121A13 100%);
+}
+.reveal-banner.is-trap {
+  border-color: var(--down);
+  background: linear-gradient(90deg, #0A2419 0%, #101914 100%);
+}
+.reveal-banner-avatar {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: inline-block;
+  overflow: hidden;
+  border: 1px solid var(--gold-lo);
+  background: var(--bg-0);
+}
+.reveal-banner-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.reveal-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.reveal-banner-copy strong {
+  font-size: 14px;
+  color: var(--gold-hi);
+  line-height: 1.25;
+}
+.reveal-banner.is-trap .reveal-banner-copy strong {
+  color: var(--down);
+}
+.reveal-banner-copy small {
+  font-size: 12px;
+  color: var(--ink);
+}
+@keyframes reveal-slide {
+  from { opacity: 0; transform: translate(-50%, -14px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ── 2. 平仓结算小卡 + 像素金币雨 ── */
+.close-summary {
+  position: fixed;
+  bottom: calc(var(--dock, 84px) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  min-width: 300px;
+  max-width: min(460px, 88vw);
+  padding: 10px 14px;
+  background: var(--bg-1);
+  box-shadow: 4px 4px 0 #000;
+  overflow: hidden;
+  cursor: pointer;
+  animation: close-pop .18s steps(3) both;
+}
+.close-summary.is-big-win {
+  border-color: var(--gold-hi);
+  background: linear-gradient(180deg, #211A0B 0%, #0E1611 100%);
+}
+.close-summary header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.close-summary header strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.close-verdict {
+  padding: 2px 6px;
+  font-size: 12px;
+  color: var(--gold-hi);
+  background: var(--gold-sh);
+  border: 1px solid var(--gold-lo);
+  white-space: nowrap;
+}
+.close-metrics {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.close-metrics b {
+  font-size: 14px;
+  margin-left: 3px;
+}
+@keyframes close-pop {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.coin-rain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+.coin-rain i {
+  position: absolute;
+  top: -10px;
+  width: 6px;
+  height: 6px;
+  background: var(--gold-hi);
+  border: 1px solid var(--gold-lo);
+  box-shadow: 1px 1px 0 #000;
+  animation: coin-fall 950ms steps(8) forwards;
+}
+@keyframes coin-fall {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(150px) scale(.8); opacity: 0; }
+}
+
+/* ── 3. 净资产里程碑庆祝卡 ── */
+.milestone-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 10, 8, 0.72);
+  cursor: pointer;
+}
+.milestone-card {
+  position: relative;
+  width: min(420px, 86vw);
+  padding: 20px 24px;
+  text-align: center;
+  background: linear-gradient(180deg, #1F190B 0%, #0C1410 100%);
+  border-color: var(--gold-hi);
+  box-shadow: 6px 6px 0 #000;
+  overflow: hidden;
+  animation: milestone-in .22s steps(4) both;
+}
+.milestone-card small {
+  position: relative;
+  z-index: 2;
+  display: block;
+  color: var(--gold);
+  letter-spacing: .16em;
+  margin-bottom: 6px;
+}
+.milestone-card h2 {
+  position: relative;
+  z-index: 2;
+  font-size: 36px;
+  line-height: 1.1;
+  color: var(--gold-hi);
+  text-shadow: 3px 3px 0 #000;
+  margin-bottom: 6px;
+}
+.milestone-card strong {
+  position: relative;
+  z-index: 2;
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.milestone-card p {
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  color: var(--gold-hi);
+  padding: 6px 10px;
+  background: var(--gold-sh);
+  border: 1px solid var(--gold-lo);
+}
+@keyframes milestone-in {
+  from { opacity: 0; transform: scale(.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ── 4. 盘面涨停/跌停像素章 + 持仓实时浮盈 ── */
+.quote.is-limit-up {
+  border-color: var(--up);
+}
+.quote.is-limit-down {
+  border-color: var(--down);
+}
+.limit-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 1.25;
+  letter-spacing: .04em;
+  border: 1px solid currentColor;
+  background: rgba(6, 10, 8, 0.88);
+  box-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: stamp-slam 180ms steps(3) both;
+}
+.limit-stamp.up {
+  color: var(--up);
+  border-color: var(--up);
+}
+.limit-stamp.down {
+  color: var(--down);
+  border-color: var(--down);
+}
+@keyframes stamp-slam {
+  0% { transform: scale(1.6) rotate(-10deg); opacity: .2; }
+  65% { transform: scale(.95) rotate(-4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+.limit-stamp.held-spark {
+  background: #2C120E;
+  box-shadow: 0 0 0 1px var(--gold-hi), 2px 2px 0 #000;
+}
+.limit-sparks {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  border: 1px dotted var(--gold-hi);
+  animation: spark-pop 550ms steps(4) both;
+}
+@keyframes spark-pop {
+  0% { transform: scale(.8); opacity: 1; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.tile-pnl {
+  font-size: 11px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: pnl-pulse 260ms steps(6) both;
+}
+@keyframes pnl-pulse {
+  0% { filter: brightness(1.45); }
+  100% { filter: brightness(1); }
+}
+
+/* ── 5. 交易台 36px 实时浮盈大字 + 涨停徽章 ── */
+.desk-limit {
+  margin-left: auto;
+  padding: 1px 5px;
+  font-size: 12px;
+  border: 1px solid currentColor;
+  background: var(--bg-0);
+}
+.desk-limit.up { color: var(--up); }
+.desk-limit.down { color: var(--down); }
+
+.holding-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.holding-pnl-big {
+  font: 36px/1.05 var(--px);
+  letter-spacing: .02em;
+  text-shadow: 2px 2px 0 #000;
+}
+.holding-pnl-big.up.pnl-mild { color: #E2857C; }
+.holding-pnl-big.up.pnl-mid { color: var(--up); }
+.holding-pnl-big.up.pnl-strong {
+  color: #FF6B5A;
+  text-shadow: 2px 2px 0 #000, 0 0 8px rgba(255, 74, 61, 0.45);
+}
+.holding-pnl-big.down.pnl-mild { color: #7CC8A3; }
+.holding-pnl-big.down.pnl-mid { color: var(--down); }
+.holding-pnl-big.down.pnl-strong {
+  color: #36E896;
+  text-shadow: 2px 2px 0 #000, 0 0 8px rgba(31, 203, 126, 0.4);
+}
+
+/* ── 6. 顶栏空仓快进按钮 ── */
+.jump-event-btn {
+  padding: 3px 7px;
+  font-size: 12px;
+  color: var(--gold-hi);
+  border-color: var(--gold-lo);
+  white-space: nowrap;
+}
+
+/* ── 7. 月度战报条（月结算单顶部） ── */
+.battle-report {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.battle-report > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.battle-report small {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.battle-report b {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 8. 持仓总览 · 净资产曲线 SVG ── */
+.worth-curve {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.worth-curve-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--gold-hi);
+}
+.worth-curve svg {
+  width: 100%;
+  height: 88px;
+  display: block;
+}
+
+/* ── 9. 手牌扩至 4 张时的扇形微调 ── */
+.hand-zone.four-cards .hand-fan {
+  gap: 4px;
+}
+.hand-zone.four-cards .hand-slot {
+  width: 56px;
+}
+
+/* ── 10. 开局局数时长选择（5年 / 10年 / 17年） ── */
+.entry-submit {
+  justify-content: space-between;
+  gap: 12px;
+}
+.duration-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.duration-label {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-right: 2px;
+}
+.duration-picker button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+/* ── 11. 终刊 · 沪上首富特刊 ── */
+.edition.is-richest {
+  border-color: var(--gold-hi);
+  box-shadow: 0 0 0 2px var(--gold-lo), 6px 6px 0 #000;
+}
+.richest-banner {
+  margin: 4px 0 6px;
+  padding: 4px 10px;
+  font-size: 14px;
+  color: var(--gold-hi);
+  background: var(--gold-sh);
+  border: 1px solid var(--gold);
+  letter-spacing: .12em;
+}
+
+/* ── 矮横屏适配 (844×390) ── */
+@media (max-height: 520px) {
+  .reveal-banner {
+    top: 38px;
+    padding: 5px 10px;
+  }
+  .reveal-banner-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .holding-pnl-big {
+    font-size: 22px;
+  }
+  .close-summary {
+    bottom: calc(var(--dock, 56px) + 8px);
+    padding: 6px 10px;
+  }
+  .milestone-card {
+    padding: 12px 16px;
+  }
+  .milestone-card h2 {
+    font-size: 26px;
+  }
+  .duration-picker button {
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+  .hand-zone.four-cards .hand-slot {
+    width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-banner,
+  .close-summary,
+  .coin-rain i,
+  .milestone-card,
+  .limit-stamp,
+  .limit-sparks,
+  .tile-pnl {
+    animation: none;
+  }
+}

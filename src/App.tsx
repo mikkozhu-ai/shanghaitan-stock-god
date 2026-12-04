@@ -4,6 +4,8 @@ import { loadArchive, saveArchive, recordGame } from './sim/storage'
 import { Entry } from './ui/Entry'
 import { Terminal } from './ui/Terminal'
 import { Ending } from './ui/Files'
+import { isBgmDistressed, pauseBgm, playBgmOnEntry, setBgmDistressed } from './audio/bgm'
+import { netWorth } from './sim/trading'
 
 function PortraitGuard() {
   const ref = useRef<HTMLDialogElement>(null)
@@ -13,7 +15,7 @@ function PortraitGuard() {
     return () => dialog.close()
   }, [])
   return <dialog className="orientation" ref={ref} aria-label="请横屏游玩" onCancel={e => e.preventDefault()}>
-    <div className="guard"><div className="rotator" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M5 11a7 7 0 1 1 1 6m-4-6 3 3 4-4"/></svg></div><h1>请横屏游玩</h1></div></dialog>
+    <div className="guard"><div className="rotator" aria-hidden="true">↻</div><h1>请横屏游玩</h1></div></dialog>
 }
 
 function localStore() {
@@ -35,13 +37,23 @@ export default function App() {
     setArchive(old => old.game ? recordGame(old, reduceGame(old.game, c)) : old)
   }, [])
   const g = archive.game
-  return <>{entered && g ? g.ended ? <Ending g={g} home={() => setEntered(false)} /> :
+  const onFloor = entered && !!g && !g.ended
+  useEffect(() => {
+    if (!onFloor || portrait) pauseBgm()
+  }, [onFloor, portrait])
+  useEffect(() => () => pauseBgm(), [])
+  function enterFloor(target = g) {
+    if (target) setBgmDistressed(isBgmDistressed(target.cash, netWorth(target), target.debtMonths ?? 0))
+    if (!portrait) void playBgmOnEntry()
+    setEntered(true)
+  }
+  return <>{entered && g ? g.ended ? <Ending g={g} home={() => setEntered(false)} onContinue={() => send({ type: 'CONTINUE_ENDLESS' })} /> :
     <Terminal portrait={portrait} g={g} send={send} crt={archive.crt} home={() => setEntered(false)}
       toggleCrt={() => setArchive(old => ({ ...old, crt: !old.crt }))} /> :
-    <Entry archive={archive} resume={() => setEntered(true)} enter={p => {
-      const g = createGame(p, crypto.getRandomValues(new Uint32Array(1))[0])
-      setArchive(old => recordGame(old, g))
-      setEntered(true)
+    <Entry archive={archive} resume={() => g?.ended ? setEntered(true) : enterFloor(g)} enter={p => {
+      const next = createGame(p, crypto.getRandomValues(new Uint32Array(1))[0])
+      setArchive(old => recordGame(old, next))
+      enterFloor(next)
     }}/>}
     {portrait && <PortraitGuard/>}
     {!saved && <small className="save-error" role="status">本机存储不可用，进度仅保留在本次会话。</small>}</>

@@ -5,3 +5,5 @@ android/.gradle
 *.log
 .DS_Store
 codex-*.txt
+tmp/
+docs/ui-review/

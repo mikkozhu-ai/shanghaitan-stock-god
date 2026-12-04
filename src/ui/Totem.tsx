@@ -31,17 +31,16 @@ const motifs = {
   vial:'M8 2h8v3h-2v6l6 8v3H4v-3l6-8V5H8z M11 6v6l-3 5h8l-3-5V6z',
 }
 const seals = {plus:'M3 0h2v3h3v2H5v3H3V5H0V3h3z',star:'M3 0h2v2h2v2h1v1H6v2H5v1H3V6H1V4H0V3h2V2h1z',
-  cut:'M0 6h2V4h2V2h2V0h2v2H6v2H4v2H2v2H0z',two:'M0 1h2v6H0zm4 0h2v6H4z',three:'M0 1h1v6H0zm3 0h1v6H3zm3 0h1v6H6z'}
-const designs:Record<ItemId,[keyof typeof motifs,(keyof typeof seals)?]> = {
-  fee:['ticket'],brief:['report'],coffee:['cup'],chip:['chip'],credit:['lens'],frugal:['ledger'],radar:['radar'],borrow:['ticket','cut'],
-  probe:['bars'],chill:['wind'],rebate:['cash'],intro:['letter'],notes:['ledger','plus'],eye:['eye'],clo:['radar','cut'],
-  double:['bars','two'],put:['shield','cut'],ignite:['flame'],snipe:['down'],artDiscount:['gem','cut'],discount:['cash','cut'],floor:['lock'],
-  down:['home','cut'],reverse:['reverse'],coupon:['bank','plus'],letter:['letter','star'],luck:['chip','star'],cycle:['clock','star'],
-  triple:['bars','three'],shield:['shield'],rally:['flame','plus'],dividend:['cash','plus'],takeover:['flag'],half:['ticket','two'],
-  rewind:['clock'],fortune:['seal','star'],familyCheque:['cash','star'],blockDesk:['flag','star'],shortList:['down','star'],
-  policyMemo:['report','star'],authenticSeal:['seal'],creditLine:['shield','plus'],earningsCall:['report','plus'],
-  auctionHome:['home'],oilDesk:['oil'],privateDeposit:['bank'],waferOrder:['wafer'],cardExhibit:['gem'],distressedDebt:['bank','cut'],
-  cloAudit:['lens','plus'],channelCheck:['cup','star'],freightBook:['ship'],fabSchedule:['wafer','plus'],trialReadout:['vial'],
+  cut:'M0 6h2V4h2V2h2V0h2v2H6v2H4v2H2v2H0z',two:'M0 1h2v6H0zm4 0h2v6H4z'}
+const designs: Record<ItemId, [keyof typeof motifs, (keyof typeof seals)?]> = {
+  gossip: ['cup'], hype: ['wind'], stopNote: ['ledger', 'cut'], fee: ['ticket'], coffee: ['cup'],
+  radar: ['radar'], probe: ['bars'], put: ['shield', 'cut'], blockEntry: ['report', 'cut'], intro: ['letter'],
+  eye: ['eye'], ignite: ['flame'], reverse: ['reverse'], discount: ['cash', 'cut'], rebate: ['cash'],
+  cycle: ['clock', 'star'], limitBoard: ['bars', 'plus'], floor: ['lock'], down: ['home', 'cut'], letter: ['letter', 'star'],
+  sectorBrief: ['report'], rally: ['flame', 'plus'], shield: ['shield'], vipSeat: ['bank', 'star'], dividend: ['cash', 'plus'],
+  omniscient: ['eye', 'star'], takeover: ['flag'], rewind: ['clock'], half: ['ticket', 'two'], godMode: ['seal', 'plus'],
+  familyCheque: ['cash', 'star'], blockDesk: ['flag', 'star'], shortList: ['down', 'star'],
+  policyMemo: ['report', 'star'], authenticSeal: ['seal'], creditLine: ['shield', 'plus'],
 }
 export function Totem({id}:{id:ItemId}) {
   const [motif,seal]=designs[id]

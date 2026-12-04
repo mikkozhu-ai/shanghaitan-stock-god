@@ -1,0 +1,5 @@
+T011c 已完成。蓝卡 1–8 已用内置 `image_gen` 绘制并覆盖至 [public/art/npcs](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs>)，文件名为 `npc_b01.png` 至 `npc_b08.png`。
+
+8 张均通过逐像素校验：**512×512、24-bit RGB PNG**，人物高 452px，居中，上下各留 30px，四边均为精确的 `#0F1814`。
+
+单张 **40.9–46.5 KiB**，合计 **349.4 KiB**。

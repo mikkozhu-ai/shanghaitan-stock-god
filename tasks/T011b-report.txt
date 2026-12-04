@@ -1,0 +1,12 @@
+已用 Codex `image_gen` 完成并覆盖指定的 8 张角色图。逐张校验通过：均为 **512×512、24-bit RGB PNG**，人物居中、高 452px，四边每个像素均为 `#0F1814`。
+
+| 角色 | 文件 | 大小（字节） |
+|---|---|---:|
+| 叶青岚 | [npc_g03.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_g03.png>) | 50,808 |
+| 程志远 | [npc_g04.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_g04.png>) | 48,958 |
+| 林致远 | [npc_p01.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_p01.png>) | 51,327 |
+| 许嘉宁 | [npc_p02.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_p02.png>) | 63,110 |
+| 唐骁 | [npc_p03.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_p03.png>) | 47,136 |
+| 苏婉清 | [npc_p04.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_p04.png>) | 52,411 |
+| 陈景行 | [npc_p05.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_p05.png>) | 49,976 |
+| 江临川 | [npc_p06.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_p06.png>) | 48,708 |

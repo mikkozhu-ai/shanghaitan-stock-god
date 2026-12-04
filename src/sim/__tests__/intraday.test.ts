@@ -6,20 +6,20 @@ import { assetById } from '../model'
 import { addEffect, forecast, weekPlan } from '../prices'
 import { loadArchive, recordGame, SAVE_KEY, saveArchive } from '../storage'
 
-const game=()=>createGame({name:'钟宁',age:26,origin:'coder',avatar:'coder'},246)
+const game=()=>createGame({name:'钟宁',age:26,origin:'coder',avatar:'coder_m'},246)
 describe('分时交易日',()=>{
   it('16 根分时柱跳过午休，四周组成当月 20 个交易日',()=>{
-    expect(TICKS).toBe(80)
+    expect(TICKS).toBe(160)
     const times=['09:30','09:45','10:00','10:15','10:30','10:45','11:00','11:15','13:00','13:15','13:30','13:45','14:00','14:15','14:30','14:45']
     expect(times.map((_,i)=>calendarAt(0,i).slice(-5))).toEqual(times)
     expect(calendarAt(0,1)).toBe('2008.11.03 周一 09:45')
-    expect(calendarAt(3,79,true)).toBe('2008.11.28 周五 15:00')
+    expect(calendarAt(3,143,true)).toBe('2008.11.28 周五 15:00')
     // 2011.02 从周二开始，20 个交易日均在二月内。
     const february=27*4
     expect(calendarAt(february,0)).toBe('2011.02.01 周二 09:30')
-    expect(calendarAt(february+3,79,true)).toBe('2011.02.28 周一 15:00')
+    expect(calendarAt(february+3,143,true)).toBe('2011.02.28 周一 15:00')
     expect(calendarAt(4,0)).toBe('2008.12.01 周一 09:30')
-    expect(calendarAt(823,79,true)).toBe('2025.12.26 周五 15:00')
+    expect(calendarAt(823,143,true)).toBe('2025.12.26 周五 15:00')
   })
   it('206 个自然月均有 20 个不重复的工作日，日历与真实星期相符',()=>{
     const dates=new Set<string>()
@@ -38,20 +38,20 @@ describe('分时交易日',()=>{
   })
   it('全天昨收不变，收盘保留全天涨跌，开盘归零且没有重复定价',()=>{
     const g=game(),q=g.quotes.cn1,open=q.price
-    for(let i=0;i<BARS_PER_DAY;i++){tickMarket(g);expect(q.open).toBe(open)}
+    for(let i=0;i<BARS_PER_DAY;i++){openNextDay(g);tickMarket(g);expect(q.open).toBe(open)}
     expect(g.closed).toBe(true)
     expect(q.price/q.open-1).not.toBe(0)
     const close=q.price, count=q.history.length
     openNextDay(g)
-    expect(g.tick).toBe(16);expect(g.closed).toBe(false)
+    expect(g.tick).toBe(32);expect(g.closed).toBe(false)
     expect([q.price,q.open,q.history.length]).toEqual([close,close,count])
     tickMarket(g);expect(q.open).toBe(close)
   })
-  it('连续 80 根价格柱到周末收盘，320 根价格柱恰好结一次账',()=>{
+  it('连续 160 根价格柱到周末收盘，640 根价格柱恰好结一次账',()=>{
     const g=game()
     for(let i=0;i<4*TICKS;i++){
       expect(g.pendingStatement).toBeNull()
-      tickMarket(g)
+      openNextDay(g);tickMarket(g)
       if((i+1)%TICKS===0)expect([g.week,g.tick,g.closed]).toEqual([Math.floor(i/TICKS),TICKS-1,true])
     }
     expect(g.pendingStatement?.month).toBe(0)
@@ -62,7 +62,7 @@ describe('分时交易日',()=>{
     for(let day=0;day<20;day++){
       const before=[...g.quotes.cn1.history],prev=g
       g=reduceGame(g,{type:'nextDay'})
-      for(let bar=0;bar<BARS_PER_DAY;bar++)tickMarket(other)
+      for(let bar=0;bar<BARS_PER_DAY;bar++){openNextDay(other);tickMarket(other)}
       openNextDay(other)
       expect(prev.quotes.cn1.history).toEqual(before)
       expect(g).toEqual(other)
@@ -73,7 +73,7 @@ describe('分时交易日',()=>{
     confirmStatement(g)
     expect([g.week,g.tick,g.closed]).toEqual([4,0,false])
   })
-  it('分时随机波动按周波动率除以根号 80 缩放，固收与 BTC 保留量级差异',()=>{
+  it('分时随机波动按活跃柱数换算周波动率，固收与 BTC 保留量级差异',()=>{
     const g=game()
     for(const id of ['cn5','fi1','cm4']){
       const asset=assetById[id]
@@ -82,7 +82,7 @@ describe('分时交易日',()=>{
         g.seed=seed
         const {steps}=weekPlan(g,asset,0,asset.price,[])
         const drift=weekPlan(g,{...asset,vol:0},0,asset.price,[]).steps[0]
-        for(const step of steps)squared+=(step-drift)**2
+        for(const step of steps)if(step!==0)squared+=(step-drift)**2
       }
       const dailySigma=Math.sqrt(squared/(32*TICKS)*BARS_PER_DAY)
       const expected=asset.vol/Math.sqrt(5)
@@ -128,7 +128,7 @@ describe('分时交易日',()=>{
     let raw=JSON.stringify({version:2,game:legacy,history:[]})
     const port={getItem:(key:string)=>key===SAVE_KEY?raw:null,setItem:(_:string,value:string)=>{raw=value},removeItem:()=>{}}
     const a=loadArchive(port)
-    expect(a.game?.tick).toBe(40);expect(a.game?.effects[0].until).toBe(180)
+    expect(a.game?.tick).toBe(72);expect(a.game?.effects[0].until).toBe(356)
     expect(a.game?.quotes.cn1.steps).toHaveLength(TICKS)
     saveArchive(port,a)
     expect(loadArchive(port).game).toEqual(a.game)

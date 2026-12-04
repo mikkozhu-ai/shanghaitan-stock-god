@@ -37,18 +37,18 @@ const AVATARS = [
         { id: 'gl12', code: 'HNYL', name: '红牛饮料', sub: '全球消费', price: 46.2, pct: -0.28, vol: 0.011 },
       ],
       fi: [
-        { id: 'fi1', code: 'CN01Y', name: '1年期短国债', sub: '国债·2.2%', price: 100.12, pct: 0.04, vol: 0.001 },
+        { id: 'fi1', code: 'CN02Y', name: '2年期国债', sub: '国债·2.4%', price: 100.12, pct: 0.04, vol: 0.001 },
         { id: 'fi2', code: 'CN10Y', name: '10年期国债', sub: '国债·3.4%', price: 101.45, pct: 0.18, vol: 0.003 },
-        { id: 'fi3', code: 'CN30Y', name: '30年超长债', sub: '国债·4.0%', price: 103.80, pct: 0.62, vol: 0.008 },
-        { id: 'fi4', code: 'CB-AA+', name: '国网城投债', sub: '公司债·4.6%', price: 99.85, pct: 0.11, vol: 0.004 },
-        { id: 'fi5', code: 'CB-AA', name: '蓝筹科技债', sub: '公司债·5.4%', price: 98.90, pct: -0.16, vol: 0.006 },
-        { id: 'fi6', code: 'CB-HY', name: '房企高息债', sub: '公司债·9.2%', price: 88.40, pct: -2.15, vol: 0.024 },
-        { id: 'fi7', code: 'ABS-A', name: '车贷优先ABS', sub: 'ABS·5.2%', price: 100.30, pct: 0.15, vol: 0.005 },
-        { id: 'fi8', code: 'ABS-B', name: '消费分期ABS', sub: 'ABS·7.0%', price: 97.60, pct: -0.45, vol: 0.011 },
-        { id: 'fi9', code: 'CMBS', name: '商业地产CMBS', sub: 'ABS·8.8%', price: 92.10, pct: -1.35, vol: 0.018 },
-        { id: 'fi10', code: 'CLO-AAA', name: 'CLO-AAA优先', sub: 'CLO·5.8%', price: 100.60, pct: 0.22, vol: 0.006 },
-        { id: 'fi11', code: 'CLO-BBB', name: 'CLO-BBB夹层', sub: 'CLO·9.5%', price: 94.20, pct: -1.08, vol: 0.017 },
-        { id: 'fi12', code: 'CLO-EQ', name: 'CLO劣后权益', sub: 'CLO·16.5%', price: 79.50, pct: 3.25, vol: 0.036 },
+        { id: 'fi3', code: 'CN30Y', name: '30年超长债', sub: '国债·4.0%', price: 103.8, pct: 0.62, vol: 0.008 },
+        { id: 'fi4', code: 'US10Y', name: '10年期美债', sub: '美债·3.8%', price: 100.25, pct: 0.16, vol: 0.004 },
+        { id: 'fi5', code: 'US30MBS', name: '30年期MBS', sub: '抵押贷款证券·5.6%', price: 99.85, pct: -0.24, vol: 0.008 },
+        { id: 'fi6', code: 'IG-TECH', name: '投资级科技债', sub: '投资级信用债·5.2%', price: 98.9, pct: 0.08, vol: 0.006 },
+        { id: 'fi7', code: 'HY-PROP', name: '垃圾级地产债', sub: '高息信用债·11.5%', price: 86.5, pct: -2.15, vol: 0.028 },
+        { id: 'fi8', code: 'AUTO-ABS', name: '汽车金融ABS', sub: '车贷资产证券·5.4%', price: 100.3, pct: 0.15, vol: 0.005 },
+        { id: 'fi9', code: 'IND-REIT', name: '工业REITs', sub: '工业地产信托·6.8%', price: 97.6, pct: -0.45, vol: 0.014 },
+        { id: 'fi10', code: 'TECH-PC', name: '科技私募信贷', sub: '私募信贷·10.8%', price: 93.4, pct: -1.08, vol: 0.022 },
+        { id: 'fi11', code: 'CN-CD1Y', name: '1年银行存单', sub: '人民币存单·2.1%', price: 100, pct: 0.01, vol: 0.00035 },
+        { id: 'fi12', code: 'US-CD1Y', name: '1年美元存单', sub: '美元存单·3.6%', price: 100, pct: 0.02, vol: 0.00045 },
       ],
       comm: [
         { id: 'cm1', code: 'AU9999', name: '黄金', sub: '避险贵金属 · 盎司/克', price: 218.5, pct: 1.42, vol: 0.015 },
@@ -79,7 +79,7 @@ const AVATARS = [
       { tier: '对子', cls: '', title: '融券做空卡', desc: '免息开立一笔定向空单，吃泡沫回调' },
       { tier: '顺子', cls: 'tier-gold', title: '单标的天眼', desc: '预知选中标的未来4周真实涨跌并高亮' },
       { tier: '金花', cls: 'tier-gold', title: '85折扫货令', desc: '对任意股票/卡牌/画作/房产享85折购入' },
-      { tier: '顺金', cls: 'tier-red', title: 'CLO排雷雷达', desc: '揭晓未来1季度固收违约与宏观拐点' },
+      { tier: '顺金', cls: 'tier-red', title: '固收排雷雷达', desc: '揭晓未来1季度固收违约与宏观拐点' },
       { tier: '豹子', cls: 'tier-red', title: '传奇3x杠杆卡', desc: '免息3倍杠杆直推当前选中标的，天胡神卡' },
     ];
 
@@ -105,7 +105,7 @@ const AVATARS = [
         { dir: 'up', text: '10:15 张江晶圆扩产传闻，半导体板块异动' },
         { dir: 'down', text: '10:02 房企高息债成交折价，留意信用利差' },
         { dir: 'up', text: '09:48 黄金避险买盘升温，沪金突破前高' },
-        { dir: '', text: '09:30 CLO夹层估值重算，机构调仓明显' },
+        { dir: '', text: '09:30 私募信贷估值重算，机构调仓明显' },
       ],
     };
 
@@ -288,7 +288,7 @@ const AVATARS = [
           <div style="font-size:11px;line-height:1.55;color:#c2d2c8;">
             • <b>本地二代</b>：现金 ¥80万 + 自带静安老房；无底薪、高消费；偏房产/固收/画作情报。<br/>
             • <b>张江码农</b>：现金 ¥15万 + 稳定高薪；偏外股/内股科技/比特币情报。<br/>
-            • <b>券商牛马</b>：现金 ¥12万 + 年底弹性奖金 + 交易佣金5折；偏内股/外股/CLO情报。<br/>
+            • <b>券商牛马</b>：现金 ¥12万 + 年底弹性奖金 + 交易佣金5折；偏内股/外股/固收情报。<br/>
             • <b>KTV男模</b>：现金 ¥8万 + 浮动公关收入；偏冷门卡牌/大宗情报 + 扎金花多1次换牌。
           </div>
         </div>
@@ -462,7 +462,7 @@ const AVATARS = [
       updateHud();
       showToast(`触发陆家嘴意外事件：朋友引荐私下咨询费 +¥${bonus.toLocaleString()}`);
     };
-    document.getElementById('btn-research').onclick = () => showToast('外出调研完成：发现 CLO 与外股算力板块存在剪刀差');
+    document.getElementById('btn-research').onclick = () => showToast('外出调研完成：发现私募信贷 与外股算力板块存在剪刀差');
     document.getElementById('btn-rest').onclick = () => showToast('休整进修完成：精力恢复，解锁新事件权重');
     document.getElementById('btn-export').onclick = openExportModal;
     document.getElementById('btn-export-2').onclick = openExportModal;

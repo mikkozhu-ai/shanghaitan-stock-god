@@ -1,0 +1,10 @@
+T022 已完成。四位女主均使用 Codex 内置 `image_gen` 重绘，项目内只覆盖了指定的四个 PNG。覆盖前已与三位 T019 男主并排目检，可查看[七人并排对照图](C:/Users/mikko/AppData/Local/Temp/T022-02fc2fcfe3de4d0ea7705ea38092103a/T022-review.png)。
+
+| 角色 | 最终立绘辨识点 | 文件大小 |
+|---|---|---:|
+| [30 岁 · 陆家嘴操盘手](C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_pro.png) | 银挑染齐切短发、上挑凤眼与冷笑，象牙白大衣披肩，单手举起红绿 K 线折叠屏 | 60,978 字节 |
+| [62 岁 · 老八股阿姨](C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_collector.png) | 银白卷发、弯眼笑纹与链条老花镜，酒红暗花开衫，金笔落在摊开的行情手账上 | 67,757 字节 |
+| [16 岁 · 张江极客少女](C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_prodigy.png) | 深蓝挑染双丸子、推镜眨眼露虎牙，琥珀橙工装叠穿卫衣，怀抱贴纸电脑 | 65,735 字节 |
+| [25 岁 · 海派名媛](C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_glam.png) | 栗棕长卷发、猫系杏眼与复古红唇，一手轻扶贝雷帽，一手提黑金链条方包 | 49,372 字节 |
+
+四张均以最近邻采样导出。逐张回读验证通过：**512×512、24-bit RGB PNG，人物高 452 px，水平居中，上下各留 30 px，四边每个像素均为 `#0F1814`。**

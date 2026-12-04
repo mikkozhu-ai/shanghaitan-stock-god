@@ -1,0 +1,8 @@
+已用 Codex `image_gen` 补齐两位女性主角，项目内仅新增以下两张立绘。
+
+| 文件 | 大小 |
+|---|---:|
+| [学院神童少女](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_prodigy.png>) | 55,378 字节 |
+| [摩登社交女达人](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_glam.png>) | 63,224 字节 |
+
+两张均已校验为 **512×512、24-bit RGB PNG**。人物高 **452 px**，水平居中，上下各留 **30 px**，四边像素全部为 `#0F1814`。

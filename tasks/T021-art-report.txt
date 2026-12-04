@@ -1,0 +1,10 @@
+**T021-art 已完成。** 已用 Codex 内置 `image_gen` 生成三张母版，并用 System.Drawing 整理为 **54 张 PNG 和 1 份清单**。写入范围仅限 `public/art/` 下的指定文件。
+
+| 交付物 | 校验结果 |
+|---|---|
+| [暗鎏金九宫格边框](<C:/Users/mikko/Desktop/上海滩股神/public/art/ui/frame-gold.png>) | `48×48`，严格使用指定五色。四角镜像对称，中心为 `#0C1410`，按 `16px` 切片拉伸后直边连续。 |
+| [陆家嘴纹章牌背](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards/back.png>) | `48×64`，深墨绿菱格配暗金天际线。 |
+| [52 张牌面](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards>) | 全部为 `48×64` RGBA PNG，透明切角无半透明杂边。逐张核验了双角点数与花色，并核对了全部 36 张数字牌的中央花色数量。 |
+| [manifest.json](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards/manifest.json>) | 52 条牌面记录及牌背路径均与实际文件吻合。 |
+
+**示例**　[黑桃 A](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards/s_1.png>) · [方块 10](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards/d_10.png>) · [梅花 J · 报盘员](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards/c_11.png>) · [红桃 Q · 持扇女士](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards/h_12.png>) · [黑桃 K · 怀表银行家](<C:/Users/mikko/Desktop/上海滩股神/public/art/cards/s_13.png>)

@@ -1,0 +1,12 @@
+T011a 已完成，仅覆盖指定的 8 张 PNG。逐张校验通过：均为 **512×512、24-bit RGB PNG**，人物居中、高 452 px，四边每个像素均为 `#0F1814`。
+
+| 角色 | 文件大小 |
+|---|---:|
+| [本地二代](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_heir.png>) | 57,516 字节 |
+| [张江码农](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_coder.png>) | 47,242 字节 |
+| [券商牛马](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_broker.png>) | 48,652 字节 |
+| [公关型男](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_host.png>) | 42,608 字节 |
+| [金融女精英](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_pro.png>) | 48,446 字节 |
+| [海派女藏家](<C:/Users/mikko/Desktop/上海滩股神/public/art/avatar_female_collector.png>) | 50,273 字节 |
+| [陆沉舟 · R02](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_r02.png>) | 43,411 字节 |
+| [周怀远 · G02](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_g02.png>) | 55,356 字节 |

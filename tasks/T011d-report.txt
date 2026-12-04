@@ -1,0 +1,12 @@
+已覆盖指定的 8 张立绘。逐张校验通过，均为 **512×512、24-bit RGB PNG**，人物居中、高 452 px，四边每个像素均为 `#0F1814`。
+
+| 角色 | 文件 | 大小（字节） |
+|---|---|---:|
+| 温如玉 | [npc_b09.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_b09.png>) | 48,210 |
+| 裴砚书 | [npc_b10.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_b10.png>) | 46,633 |
+| 陆嘉禾 | [npc_b11.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_b11.png>) | 56,659 |
+| 徐清越 | [npc_b12.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_b12.png>) | 47,888 |
+| 小周 | [npc_n01.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n01.png>) | 52,671 |
+| 老陈 | [npc_n02.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n02.png>) | 58,722 |
+| 阿凯 | [npc_n03.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n03.png>) | 53,513 |
+| 林小满 | [npc_n04.png](<C:/Users/mikko/Desktop/上海滩股神/public/art/npcs/npc_n04.png>) | 54,832 |

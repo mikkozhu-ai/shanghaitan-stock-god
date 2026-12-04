@@ -1,0 +1,425 @@
+/* T024 第一部分：底部主公台（高 84px / 矮屏 56px）· 工牌 22% / 行动台 50% / 手牌 28% */
+.dock {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  min-height: 0;
+  height: var(--dock);
+  grid-template-columns: minmax(0, 22fr) minmax(0, 50fr) minmax(0, 28fr);
+  align-items: stretch;
+  padding: 6px 10px;
+  background: var(--bg-1);
+  overflow: visible;
+}
+.dock > .dock-mid,
+.dock > .hand-zone {
+  border-left: 1px solid var(--gold-lo);
+  box-shadow: -1px 0 #000;
+  padding-left: 10px;
+  margin-left: 10px;
+}
+
+/* 左：工牌（整张为凸起按钮，点开人物面板） */
+.lord-badge {
+  --c: var(--bg-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 5px 8px;
+  text-align: left;
+  width: 100%;
+}
+.lord-badge .face {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  padding: 2px;
+  overflow: hidden;
+  background: var(--bg-0);
+}
+.lord-badge .face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 8%;
+  transform: scale(1.85);
+  transform-origin: center 12%;
+}
+.lord-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.lord-name {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.lord-name strong {
+  font: 24px/1 var(--px);
+  color: var(--gold-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lord-name small,
+.lord-sub {
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 中：行动台（精力条在 5 按钮正上方，等宽铺满） */
+.dock-mid {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+}
+.dock-energy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold);
+  line-height: 1;
+}
+.dock-energy.is-short {
+  color: var(--up);
+}
+.energy-label,
+.energy-num {
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+}
+.energy-bar {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+  height: 8px;
+}
+.energy-bar i {
+  display: block;
+  height: 100%;
+  background: var(--bg-3);
+  border: 1px solid var(--bg-0);
+}
+.energy-bar i[data-lit=true] {
+  background: var(--gold);
+}
+.energy-bar i[data-preview=drain] {
+  background: var(--gold-hi);
+  animation: energy-drain .45s steps(2) infinite;
+}
+.energy-bar i[data-preview=short] {
+  background: var(--up);
+  animation: energy-drain .45s steps(2) infinite;
+}
+@keyframes energy-drain {
+  50% { opacity: .28; }
+}
+
+.actions {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+}
+.actions button {
+  --c: var(--bg-2);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 6px;
+  color: var(--gold-lo);
+  min-width: 0;
+}
+.actions .pixel-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.action-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+  gap: 2px;
+  min-width: 0;
+}
+.actions b {
+  font-size: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.actions small {
+  font-size: 11px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.actions small.up {
+  color: var(--up);
+}
+.actions button:hover,
+.actions button[aria-pressed=true] {
+  color: var(--gold-hi);
+}
+.actions [aria-pressed=true] {
+  border-top: 2px solid var(--gold-hi);
+}
+.actions button[data-empty=true] {
+  filter: grayscale(1);
+  opacity: .55;
+}
+.actions sup,
+.new-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.actions sup {
+  font: 11px/1 var(--px);
+  padding: 1px 3px;
+  color: var(--gold-hi);
+  background: var(--bg-0);
+}
+.actions .unread,
+.new-dot {
+  background: #a43329;
+  color: #ffebdf;
+}
+.new-dot {
+  width: 5px;
+  height: 5px;
+}
+
+/* 右：手牌（3 张扇形重叠、上缘高出主公台 16px，空位淡虚影） */
+.hand-zone {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+.hand-fan {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 82px;
+  margin-top: -16px;
+  overflow: visible;
+}
+.hand-slot {
+  position: relative;
+  width: 62px;
+  height: 82px;
+  flex: none;
+  transform-origin: bottom center;
+  transition: transform 120ms steps(3), z-index 0s;
+}
+.hand-slot + .hand-slot {
+  margin-left: -8px;
+}
+.hand-slot[data-slot="0"] { transform: rotate(-4deg); z-index: 1; }
+.hand-slot[data-slot="1"] { transform: rotate(0deg) translateY(-2px); z-index: 2; }
+.hand-slot[data-slot="2"] { transform: rotate(4deg); z-index: 3; }
+
+.hand-slot.occupied:hover,
+.hand-slot.occupied:focus-within {
+  z-index: 10;
+  transform: translateY(-12px) scale(1.1);
+}
+.hand-card-btn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  box-shadow: 2px 3px 0 #000b;
+  background: transparent;
+  display: block;
+}
+.hand-card-btn:active:enabled {
+  transform: none;
+}
+.hand-card-btn .card-face {
+  width: 100%;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border-top-width: 2px;
+}
+.hand-card-btn .card-seal,
+.hand-card-btn .card-face small {
+  display: none;
+}
+.hand-card-btn .card-face b {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hand-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  background: var(--bg-0);
+  border: 1px solid var(--gold);
+  color: var(--gold-hi);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 12;
+}
+.hand-slot.occupied:hover .hand-tip,
+.hand-slot.occupied:focus-within .hand-tip {
+  display: block;
+}
+.hand-ghost {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--line);
+  opacity: .25;
+  background: transparent;
+  pointer-events: none;
+}
+.hand-empty-cta {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  border: 1px solid var(--gold-lo);
+  white-space: nowrap;
+  z-index: 5;
+}
+.hand-empty-cta:hover {
+  color: var(--gold-hi);
+  border-color: var(--gold);
+}
+.hand-slot[data-new=true] {
+  animation: hand-wobble .26s steps(2) 2;
+}
+@keyframes hand-wobble {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.35); margin-top: -4px; }
+}
+.new-tag {
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  font: 10px/1 var(--px);
+  padding: 1px 2px;
+  background: var(--rarity);
+  color: #101710;
+  pointer-events: none;
+  z-index: 6;
+}
+.slot-sparks {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  color: var(--rarity);
+  pointer-events: none;
+  animation: slot-sparks .45s steps(5) forwards;
+}
+@keyframes slot-sparks {
+  from { box-shadow: -4px -4px, 4px -4px, -4px 4px, 4px 4px; }
+  to { box-shadow: -25px -18px, 25px -18px, -25px 18px, 25px 18px; opacity: 0; }
+}
+
+/* 卡牌通用样式（牌桌/图鉴/手牌共用） */
+.tier-1 { --rarity: #B2AC8A; }
+.tier-2 { --rarity: #86B49C; }
+.tier-3 { --rarity: #79A5B9; }
+.tier-4 { --rarity: #D6B86D; }
+.tier-5 { --rarity: #EDA263; }
+.tier-6 { --rarity: #EE7560; }
+.card-face,
+.card-back {
+  aspect-ratio: 3/4;
+  border: 2px solid var(--rarity);
+  color: var(--rarity);
+  background: var(--bg-0);
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.card-face {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  padding: 3px;
+  gap: 2px;
+  text-align: center;
+}
+.card-seal { display: flex; justify-content: space-between; font: 12px/1 var(--px); }
+.card-seal i { font-style: normal; }
+.card-art {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--rarity) 24%, var(--bg-0)), var(--bg-0) 75%);
+}
+.card-art img,
+.card-art svg { height: 100%; width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; }
+.card-face b { font: 12px/1.1 var(--px); padding: 2px; background: #37382a; color: var(--ink); border-block: 1px solid var(--rarity); }
+.card-face small { font: 12px/1 var(--px); color: var(--rarity); }
+.card-back {
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--rarity) 18%, transparent) 5px 7px), var(--bg-1);
+  outline: 1px solid var(--rarity);
+  outline-offset: -5px;
+}
+.card-back svg { width: 48%; height: auto; background: var(--bg-1); }
+
+/* 矮屏适配（844x390，主公台 56px） */
+@media (max-height: 520px) {
+  .dock { padding: 3px 6px; }
+  .dock > .dock-mid,
+  .dock > .hand-zone { margin-left: 5px; padding-left: 6px; }
+  .lord-badge { padding: 2px 5px; gap: 5px; }
+  .lord-badge .face { width: 38px; height: 38px; }
+  .lord-name strong { font-size: 16px; }
+  .lord-name small,
+  .lord-sub { display: none; }
+  .dock-mid { gap: 3px; }
+  .energy-label { display: none; }
+  .energy-bar { height: 4px; }
+  .energy-num { font-size: 11px; }
+  .actions { gap: 3px; }
+  .actions button { padding: 2px; }
+  .actions .action-copy { display: none; }
+  .actions .pixel-icon { width: 20px; height: 20px; }
+  .hand-fan { height: 56px; margin-top: -8px; }
+  .hand-slot { width: 44px; height: 56px; }
+  .hand-slot + .hand-slot { margin-left: -6px; }
+  .hand-card-btn .card-face b { display: none; }
+  .hand-card-btn .card-face { grid-template-rows: 1fr; }
+  .hand-empty-cta { font-size: 11px; padding: 2px 5px; }
+}

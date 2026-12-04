@@ -16,3 +16,9 @@ export function sequence(seed: number) {
     get state() { return state },
   }
 }
+
+export function range(g: { rng: number }, low: number, high: number) {
+  const [value, next] = random(g.rng)
+  g.rng = next
+  return low + value * (high - low)
+}

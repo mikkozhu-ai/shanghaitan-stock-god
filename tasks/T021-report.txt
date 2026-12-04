@@ -1,0 +1,11 @@
+**T021 主界面美术升级已完成。** 交易台、盘面和行动栏已接入本地 FusionPixel 字体、暗鎏金像素框和统一图标。分时图现在沿昨收线上下填色，扎金花使用本地像素牌面，定牌后显示牌型印章。[查看升级前后并排对照](<C:/Users/mikko/Desktop/上海滩股神/docs/ui-review/comparison-t021.png>)
+
+**验收通过。** `npm.cmd run test` 全部 233 项通过，`npm.cmd run build` 成功，两者退出码均为 `0`。三个尺寸均逐项检查了五个页签、52 个标的，盘面完整可见，无上下滚动。做多、平仓、融券做空、换牌和领取行动卡均已通过浏览器实测。
+
+| 横屏尺寸 | 主界面 | 扎金花弹窗 |
+|---|---|---|
+| 844×390 | [查看截图](<C:/Users/mikko/Desktop/上海滩股神/docs/ui-review/after-main-844.png>) | [查看截图](<C:/Users/mikko/Desktop/上海滩股神/docs/ui-review/after-poker-844.png>) |
+| 1280×720 | [查看截图](<C:/Users/mikko/Desktop/上海滩股神/docs/ui-review/after-main-1280.png>) | [查看截图](<C:/Users/mikko/Desktop/上海滩股神/docs/ui-review/after-poker-1280.png>) |
+| 1920×1080 | [查看截图](<C:/Users/mikko/Desktop/上海滩股神/docs/ui-review/after-main-1920.png>) | [查看截图](<C:/Users/mikko/Desktop/上海滩股神/docs/ui-review/after-poker-1920.png>) |
+
+顶栏「今日盈亏」按账户净资产相对当日开盘净值计算。盘中首次载入、缺少开盘净值的旧存档显示 `—`，下一交易日起正常记录。

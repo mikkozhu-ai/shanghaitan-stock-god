@@ -1,0 +1,126 @@
+.market,.desk {min-height:0; min-width:0}
+.market {display:flex; flex-direction:column; padding:var(--inset)}
+.market>.market-tabs,.market>.market-quick-strip {flex:0 0 auto}
+.market>.quotes {flex:1 1 0; min-height:0}
+.market-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:2px}
+.market-tabs button {--c:var(--bg-2);min-width:0;height:52px;color:var(--ink-2);padding:2px 0;display:grid;place-content:center;justify-items:center;gap:4px}
+.market-tabs button.selected {height:56px;background:var(--bg-1);border:1px solid var(--line);border-top:2px solid var(--gold-hi);border-bottom:0;color:var(--gold-hi);box-shadow:none;position:relative}
+.market-tabs .selected::after {content:'';position:absolute;inset:auto 0 -1px;height:1px;background:var(--bg-1)}
+.market-tabs strong {display:flex;align-items:center;gap:3px;font:24px/1 var(--px);white-space:nowrap}
+.folder-icon {position:relative;display:inline-flex}.folder-icon svg {width:24px;height:24px}
+.folder-icon .icon-cn {color:#ce5540}.folder-icon .icon-global {color:#79a5b9}.folder-icon .icon-comm {color:var(--gold)}
+.folder-icon .icon-moon {position:absolute;right:-3px;top:-4px;width:12px;height:12px;color:#b8cbd2;background:var(--bg-1)}
+.market-tabs small {font-size:12px}.market-tabs .closed {color:var(--ink-3)}
+.quotes {padding-top:5px;border-top:1px solid var(--line)}
+.quotes {display:grid; grid-template:repeat(3,minmax(0,1fr))/repeat(4,minmax(0,1fr)); gap:.4rem; min-height:0}
+.quotes.four {grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+.quote {
+  position:relative; min-width:0; min-height:0; display:grid; align-content:stretch;
+  grid-template-rows:auto auto minmax(0,1fr) auto; text-align:left;
+  padding:.8rem; line-height:1;
+}
+.quote[aria-pressed=true] {color:var(--ink); border-color:var(--gold-hi); box-shadow:inset 0 0 0 1px var(--gold-hi)}
+.quote[aria-pressed=true]::before {content:''; position:absolute; inset:2px; pointer-events:none;
+  background:linear-gradient(var(--gold),var(--gold)) left top / 2px 2px,
+    linear-gradient(var(--gold),var(--gold)) right top / 2px 2px,
+    linear-gradient(var(--gold),var(--gold)) left bottom / 2px 2px,
+    linear-gradient(var(--gold),var(--gold)) right bottom / 2px 2px; background-repeat:no-repeat}
+.tile-head,.tile-foot,.desk-title,.desk-price,.holding,.range-labels,.plot header,.plot footer {display:flex; align-items:center; justify-content:space-between; gap:.35rem; min-width:0}
+.tile-head {align-items:center; gap:.25rem}
+.tile-head strong {min-width:0; line-height:1.15; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.tile-meta-row {display:flex; align-items:center; justify-content:space-between; gap:.25rem; min-width:0; min-height:0}
+.tile-code {margin-top:.15rem; color:var(--ink-3); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.tile-status-pills {display:inline-flex; align-items:center; gap:3px; flex:none; margin-left:auto}
+.badges {display:inline-flex; flex-wrap:nowrap; flex:none; gap:2px; align-items:center; justify-content:flex-end}
+.badges:empty {display:none}
+.badges i {font:12px/1.1 var(--px); padding:1px 3px; background:var(--bg-0); border:1px solid var(--line)}
+.badges .warn {color:var(--up)}
+.badges .pixel-icon {height:12px; width:12px}
+.tile-mid {display:flex; align-items:center; justify-content:space-between; gap:.35rem; min-width:0}
+.heat-pct {font-size:2rem; line-height:1; white-space:nowrap; min-width:0}
+.tile-foot {border-top:1px solid var(--line); padding-top:.45rem; gap:.3rem; min-height:1.35rem}
+.tile-price {color:var(--ink-2); white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis}
+.mini-line {width:38%; max-width:5.5rem; min-width:2.2rem; height:1.35rem; flex:0 1 38%}
+.tick-flash {position:absolute; inset:0; border:1px solid transparent; pointer-events:none}
+.desk {display:flex; flex-direction:column; gap:.35rem; padding:var(--inset)}
+.desk-heading {display:grid; gap:.5rem}
+.desk-title h2 {font-size:2rem; line-height:1}
+.desk-title small {border:1px solid var(--line); color:var(--ink-2); padding:.15rem .4rem; text-align:right}
+.desk-price {flex-wrap:wrap; justify-content:flex-start; align-items:baseline; gap:.2rem .65rem}
+.desk-price b {font-size:3rem; line-height:1}
+.desk-price span {margin-left:auto}
+.plot {flex:1; min-height:0; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; gap:.35rem; background:var(--bg-0); border:1px solid var(--line); padding:.6rem}
+.plot footer {margin-right:4.5rem}
+.plot header b {color:var(--ink)}
+.plot header,.plot footer,.range-labels {font:1rem/1 var(--px); color:var(--ink-2)}
+.range-labels {justify-content:flex-start; color:var(--ink-3); gap:1rem}
+.plot-body {display:flex; min-height:0; position:relative}
+.plot-canvas {min-width:0; flex:1; position:relative}
+.plot-canvas svg {position:absolute; inset:0; width:100%; height:100%}
+.axis-rail {position:relative; width:max-content; min-width:4.5rem; background:var(--bg-0)}
+.last-price {position:absolute; right:0; line-height:1; padding:.15rem .25rem; transform:translateY(-50%); background:var(--bg-3)}
+.up .last-price {background:var(--up-bg)} .down .last-price {background:var(--down-bg)}
+.chart-grid,.chart-basis {fill:none; stroke:var(--line); stroke-width:1}
+.chart-grid {stroke-dasharray:2 4}
+.chart-basis {stroke:var(--gold-lo); stroke-dasharray:4 3}
+.intel {font-size:1rem; color:var(--ink-2); background:var(--bg-2); border-inline-start:2px solid var(--line); padding:.2rem .35rem}
+.holding {background:var(--bg-2); padding:.35rem .5rem; flex-wrap:wrap; line-height:1.1}
+.holding>small {color:var(--ink-3)}
+.holding b {font-size:2rem}
+.holding button {padding:.3rem}
+.ticket {display:grid;padding:6px;gap:4px}
+.size-picker,.orders,.property-order {display:flex;align-items:center;gap:3px}
+.size-picker button,.orders button,.property-order button {flex:1;min-width:0}
+.size-picker button {padding:3px}.ticket small {font-size:12px}
+.orders button {height:36px;font:24px/1 var(--px);padding:0;white-space:nowrap}
+.orders .long {--c:#B8352B;color:#FFE9DC}.orders .short {--c:#17885A;color:#E6FFF1}
+.desk-title {justify-content:start}.desk-title small {margin-left:auto}
+@media (min-height:600px) {
+  .desk {gap:.65rem}
+  .quote {padding:.95rem 1.05rem}
+  .tile-head strong {font-size:1.5rem}
+  .tile-foot {padding-top:.55rem}
+}
+@media (max-height:599px) {
+  .desk {gap:2px; line-height:1}
+  .desk-heading {display:flex; flex-direction:row-reverse; align-items:center; gap:.4rem}
+  .desk-heading .desk-title {flex:1; min-width:0}
+  .plot {grid-template: auto minmax(0,1fr) auto / auto 1fr}
+  .plot header {justify-content:flex-start; gap:.4rem}
+  .plot .range-labels {justify-content:flex-end; gap:.35rem}
+  .plot-body,.plot footer {grid-column:1/-1}
+  .desk-price b {white-space:nowrap}
+  .desk-price span {text-align:right}
+  .intel {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .tile-head strong {font-size:1rem}
+  .desk-title small {max-width:46%}
+  .desk-price b {font-size:2rem}
+  .plot {padding:.25rem .4rem; gap:2px}
+  .plot header,.range-labels {line-height:1}
+  .holding {padding:2px .35rem}
+  .holding b {font-size:1rem}
+  .market {gap:0}
+  .quote {padding:.3rem .42rem; grid-template-rows:auto auto minmax(0,1fr) auto}
+  .tile-code {display:none}
+  .tile-effect-pill,.limit-stamp {font-size:9px; line-height:1.1; padding:0 2px}
+  .heat-pct {font-size:1.15rem}
+  .mini-line {width:34%; min-width:1.8rem; height:11px}
+  .tile-foot {padding-top:2px; min-height:14px}
+  .tile-intel-badges i {font-size:10px; padding:0 2px}
+}
+@media (min-height:960px) and (min-width:1700px) {
+  .desk {gap:.3rem}
+  .desk-price b {font-size:2rem}
+  .tile-head strong {font-size:1rem}
+  .quote {padding:.75rem}
+}
+@media(max-height:520px){
+  .market-tabs strong {font-size:12px}.market-tabs small,.folder-icon {display:none}
+  .market-tabs button {height:24px; display:flex; align-items:center; justify-content:center; gap:3px; padding:0 3px}
+  .market-tabs button.selected {height:27px}
+  .market-tab-sub {gap:2px}
+  .tab-pip {font-size:9px; padding:0 3px; line-height:1.15}
+  .market-quick-strip {min-height:22px; padding:2px 4px}
+  .ticket {padding:3px;gap:2px}.size-picker button {padding:1px}
+  .desk-title {gap:3px}.desk-title h2 {font-size:20px}.desk-title small {font-size:12px}
+}
