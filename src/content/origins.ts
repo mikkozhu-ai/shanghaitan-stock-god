@@ -54,18 +54,18 @@ export const allAvatars: readonly Avatar[] = (Object.values(origins) as Origin[]
 export interface AvatarFaceBox { x: number; y: number; size: number }
 /** 头像特写脸部框（画布百分比，按 998×1331 全身立绘实测标定） */
 export const avatarFaceBox: Record<Avatar, AvatarFaceBox> = {
-  heir_m: { x: 49, y: 16, size: 22 },
-  heir_f: { x: 48, y: 19, size: 21 },
-  coder_m: { x: 50, y: 19, size: 21 },
-  coder_f: { x: 50, y: 18, size: 21 },
+  heir_m: { x: 50, y: 13, size: 22 },
+  heir_f: { x: 50, y: 14, size: 22 },
+  coder_m: { x: 50, y: 13, size: 22 },
+  coder_f: { x: 50, y: 14, size: 22 },
   broker_m: { x: 50, y: 12, size: 23 },
   broker_f: { x: 51, y: 14, size: 23 },
   host_m: { x: 51, y: 17, size: 22 },
-  host_f: { x: 50, y: 22, size: 20 },
+  host_f: { x: 50, y: 14, size: 22 },
   retiree_m: { x: 50, y: 18, size: 22 },
-  retiree_f: { x: 50, y: 21, size: 21 },
+  retiree_f: { x: 50, y: 13, size: 22 },
   prodigy_m: { x: 51, y: 19, size: 21 },
-  prodigy_f: { x: 50, y: 19, size: 21 },
+  prodigy_f: { x: 50, y: 14, size: 22 },
 }
 export const legacyAvatarMap: Record<string, Avatar> = {
   heir: 'heir_m',
