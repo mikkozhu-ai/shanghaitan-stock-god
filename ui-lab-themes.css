@@ -1,0 +1,173 @@
+/* PC-98 lacquered console. Two-pixel bevels surround recessed phosphor displays. */
+[data-theme=pc98] {
+  --panel:#263930; --gold:#f1cd82; --edge:#647967;
+  --bevel:inset 2px 2px #91a48b,inset -2px -2px #0b1612,2px 2px #030a07;
+  background:repeating-linear-gradient(90deg,#14261f 0 2px,#172a22 2px 4px);
+}
+[data-theme=pc98] .panel { border:2px solid #101b15; box-shadow:var(--bevel); padding:2px }
+[data-theme=pc98] .bar {
+  color:#f4dfa7; border:1px solid #526249;
+  background:repeating-linear-gradient(0deg,transparent 0 2px,#89b09314 2px 3px),#304c39;
+}
+[data-theme=pc98] .bar:after { content:""; width:16px; height:7px; background:repeating-linear-gradient(90deg,#c2c69a 0 2px,transparent 2px 4px) }
+[data-theme=pc98] .mast { border-bottom:3px double #76876c }
+[data-theme=pc98] .window,[data-theme=pc98] .chart,[data-theme=pc98] #quotes { border:2px solid; border-color:#0a150f #85927c #85927c #0a150f }
+[data-theme=pc98] .tile {
+  background:linear-gradient(0deg,#0b1711 0 26%,transparent 26%),repeating-linear-gradient(0deg,#14251c 0 3px,#182b20 3px 4px);
+  border:1px solid #60715e; box-shadow:inset 1px 1px #324638;
+}
+[data-theme=pc98] #quotes { gap:2px; background:#080f0a }
+[data-theme=pc98] .tile-price { color:#f2e2af; letter-spacing:.035em }
+[data-theme=pc98] .tile-pct { background:var(--tint); color:#15201a; font-weight:bold }
+[data-theme=pc98] :is(.actions,.segments,.tabs,.order-actions) button { border:1px solid #101912; box-shadow:inset 1px 1px #90a38b,inset -2px -2px #0a140e }
+[data-theme=pc98] .item {
+  background:linear-gradient(90deg,transparent 0 6%,#a28e6740 6% 8%,transparent 8%),#e3d6ae;
+  color:#312b1e; border-color:#887553; border-top-color:var(--rarity); box-shadow:inset 0 0 0 2px #f0e2bb,2px 2px #101b13;
+}
+[data-theme=pc98] .item .pip,[data-theme=brass] .item .pip { color:#3b4638 }
+:is([data-theme=pc98],[data-theme=brass]) .item[data-red=true] .pip { color:#913b2f }
+[data-theme=pc98] .item small { border-top:1px dashed #948461; width:80%; text-align:center }
+
+/* The room lets the skyline show through the glass, including the gaps between desks. */
+[data-theme=room] { --panel:#0b211ad4; --edge:#a795635f; --soft:#cfdbcb; --gold:#f4d89a }
+[data-theme=room] #stage {
+  background:linear-gradient(180deg,#06140d32,#0a191536 55%,#07171093),var(--scene) center 48%/cover;
+}
+[data-theme=room] .mast { align-self:start; min-height:50px; padding:0 12px; background:linear-gradient(180deg,#04110deb,transparent); text-shadow:1px 1px 3px #000 }
+[data-theme=room] .panel { box-shadow:0 5px 13px #020d0966,inset 0 0 0 2px #c8a45f0e }
+[data-theme=room] .bar { background:linear-gradient(90deg,#14291df5,#283b2b91,transparent); border-bottom-color:#c2aa7255 }
+[data-theme=room] .bar:before { width:5px; height:5px; transform:rotate(45deg) }
+[data-theme=room] .window { border:0; background:transparent; height:clamp(38px,7vh,76px) }
+[data-theme=room] .desk { background:linear-gradient(#091c14a8,#0c211bef 55%) }
+[data-theme=room] .window img { visibility:hidden }
+[data-theme=room] .window figcaption { left:auto; right:2px; border-width:0 0 1px; background:#132117ad; letter-spacing:.12em }
+[data-theme=room] .board { background:#0b1e16a8 }
+[data-theme=room] .tile { background:linear-gradient(135deg,#162e25ee,#0d1d18de); border-color:#b6a47563; transition:transform .15s }
+[data-theme=room] .tile:before { content:""; position:absolute; top:0; left:0; width:var(--strength); height:2px; background:var(--tint); box-shadow:0 0 5px var(--tint) }
+[data-theme=room] .tile:hover { transform:translateY(-2px); box-shadow:0 3px 9px #040d09 }
+[data-theme=room] .dock { position:relative; background:linear-gradient(0deg,#0e211cf5,#1a3126d9) }
+[data-theme=room] .dock .bar { padding-left:clamp(100px,12vw,200px) }
+[data-theme=room] .workspace { margin-bottom:4px }
+[data-theme=room] .portrait { align-self:end; height:calc(100% + clamp(21px,3.3vh,34px) + 18px); box-shadow:0 0 0 2px #26382a,0 0 0 3px #bba16a,4px 3px 0 #05160c }
+[data-theme=room] .item { background:linear-gradient(135deg,#36493b,#1b2a24); border:3px double #b5a277; border-top-color:var(--rarity); transition:transform .15s }
+[data-theme=room] .item:nth-child(3n+1) { transform:rotate(-2deg) translateY(1px) }
+[data-theme=room] .item:nth-child(3n) { transform:rotate(2deg) }
+[data-theme=room] .item:is(:hover,:focus-visible) { transform:translateY(-6px); z-index:1 }
+@media (min-height:521px) {
+  [data-theme=room] #stage { grid-template-rows:clamp(86px,16vh,180px) minmax(0,1fr) clamp(120px,20vh,195px) }
+  [data-theme=room] .workspace { gap:clamp(12px,2vw,34px); grid-template-columns:minmax(0,.85fr) minmax(0,1.75fr) }
+}
+
+/* A walnut case, brass corner pins, a ruled order slip and a felt card table. */
+[data-theme=brass] {
+  --gold:#ebcd91; --edge:#88704a; --soft:#d6ceaf; --panel:#20382b;
+  background:repeating-linear-gradient(3deg,#32271d 0 2px,#372a1e 2px 5px,#30251c 5px 8px);
+}
+[data-theme=brass] .mast { border-bottom:4px double #ad8d52 }
+[data-theme=brass] .panel {
+  position:relative; border:3px ridge #a48a55;
+  box-shadow:0 0 0 2px #211b13,3px 4px #1f180f;
+}
+[data-theme=brass] .panel:after {
+  content:""; position:absolute; inset:-3px; pointer-events:none;
+  background:radial-gradient(circle,#f3dba3 0 1px,#a58245 1px 2px,#49331c 2px 3px,transparent 3px) 0 0/7px 7px,
+    radial-gradient(circle,#d5b97d 0 2px,#523b22 2px 3px,transparent 3px) 100% 0/7px 7px,
+    radial-gradient(circle,#d5b97d 0 2px,#523b22 2px 3px,transparent 3px) 0 100%/7px 7px,
+    radial-gradient(circle,#d5b97d 0 2px,#523b22 2px 3px,transparent 3px) 100% 100%/7px 7px;
+  background-repeat:no-repeat;
+}
+[data-theme=brass] .bar { background:linear-gradient(#493b29,#33291f); border-bottom:3px double #a58a58; font-family:SimSun,serif }
+[data-theme=brass] .bar:before { width:10px; height:5px; background:transparent; border-block:1px solid #d8bd83 }
+[data-theme=brass] .desk-inner { background:#172c21 }
+[data-theme=brass] .window { height:clamp(36px,6vh,70px); border:3px ridge #9b8251 }
+[data-theme=brass] .chart { border:3px inset #766e50; background:radial-gradient(ellipse,#17382a,#10281b); color:#bdd3b5 }
+[data-theme=brass] .order {
+  padding:6px 8px 9px; color:#342a1e; background:repeating-linear-gradient(0deg,#e5d6b6 0 15px,#c7b694 15px 16px);
+  border:1px solid #958058; box-shadow:2px 2px #372a17;
+}
+[data-theme=brass] .order :is(.held,.setting>span) { color:#54422e }
+[data-theme=brass] .order .held { border-color:#907c57 }
+[data-theme=brass] .held .up { color:#9b352a } [data-theme=brass] .held .down { color:#1c6647 }
+[data-theme=brass] .segments button { color:#453924; background:#e0ceb0; border-color:#99815a }
+[data-theme=brass] .segments [aria-pressed=true] { background:#62513a; color:#fff1d1 }
+[data-theme=brass] .order-actions button { box-shadow:0 3px 0 #59412a; border-top:2px solid #b59b73 }
+[data-theme=brass] :is(#flat,#use) { color:#fff2cf; background:#56442f }
+[data-theme=brass] .order-actions button:active { translate:0 2px; box-shadow:0 1px 0 #59412a }
+[data-theme=brass] #quotes { gap:0; border:3px ridge #907950; background:#243b2c }
+[data-theme=brass] .tile { border:0; border-right:1px solid #a7986770; border-bottom:1px solid #a7986770; background:linear-gradient(125deg,#294232,#1d3426) }
+[data-theme=brass] .tile-name { font-family:SimSun,serif; color:#f4e8c8 }
+[data-theme=brass] .tile-meta { color:#c3bf9e }
+[data-theme=brass] .tile-pct { background:transparent }
+[data-theme=brass] .dock-inner { background:repeating-linear-gradient(45deg,#194433 0 1px,#1b4734 1px 3px); box-shadow:inset 0 0 10px #0c291b }
+[data-theme=brass] .actions button {
+  clip-path:polygon(12% 0,88% 0,100% 28%,100% 72%,88% 100%,12% 100%,0 72%,0 28%);
+  background:linear-gradient(135deg,#b19b66,#79613b); border:3px double #e2c791; color:#1f2419;
+}
+[data-theme=brass] .actions i { color:#48391f }
+[data-theme=brass] .item { background:#e9dec3; color:#3e3122; border:3px double #a69069; box-shadow:2px 2px #0a2c1a }
+[data-theme=brass] .item small { color:#725735 }
+
+/* Heat is encoded by the distance from yesterday's close, independently of the last tick. */
+[data-theme=heat] { --panel:#101612; --gold:#edbd67; --edge:#454637; --soft:#bac1af; background:#080c09 }
+[data-theme=heat] .mast { border-bottom:2px solid #9e773d }
+[data-theme=heat] .bar { background:#20241b; border-left:4px solid #c99a51; border-bottom:1px solid #51503b }
+[data-theme=heat] .bar:before { display:none }
+[data-theme=heat] .board-inner { padding:4px }
+[data-theme=heat] #quotes { gap:2px }
+[data-theme=heat] .tile {
+  grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr) auto;
+  background:var(--heat); border:0; color:#fff7de; isolation:isolate;
+}
+[data-theme=heat] .tile-meta { grid-column:2; grid-row:1; color:#f0eadb; font-size:10px; letter-spacing:0 }
+[data-theme=heat] .tile-name { grid-column:1; grid-row:1; align-self:center }
+[data-theme=heat] .marker { display:none }
+[data-theme=heat] .trace { grid-column:1/-1; grid-row:2; opacity:.65 }
+[data-theme=heat] .tile-foot { grid-column:1/-1; flex-direction:row-reverse }
+[data-theme=heat] .tile-pct { background:none; color:#fff9dd; font:bold clamp(16px,2.05vw,32px)/1 var(--mono); padding:0 }
+[data-theme=heat] .tile-price { font-size:clamp(12px,1.05vw,18px); color:#f0e8d6 }
+[data-theme=heat] .window { height:clamp(30px,5vh,62px) }
+[data-theme=heat] .depth { display:grid; gap:4px; font:12px var(--mono); background:#18221a; padding:4px 6px; border-left:2px solid #a4864c }
+.depth>div { gap:7px; justify-content:space-between }.depth i { height:6px; flex:1; background:var(--down) }
+.depth em { display:block; height:100%; background:var(--up); border-right:2px solid #152017 }
+[data-theme=heat] .item { background:linear-gradient(160deg,#253029,#111813); box-shadow:inset 0 0 9px color-mix(in srgb,var(--rarity) 20%,transparent); border:1px solid var(--rarity); border-top-width:3px }
+[data-theme=heat] .item:last-child { border-color:#ef9e6e; box-shadow:inset 0 0 0 1px #a65635,inset 0 -5px 18px #82381d70 }
+@media (min-height:521px) {
+  [data-theme=heat] .workspace { grid-template-columns:minmax(0,.76fr) minmax(0,1.9fr) }
+  [data-theme=heat] .board .tabs button { height:26px }
+}
+.dock-inner { grid-template-rows:minmax(0,1fr) }
+.profile,.portrait { min-height:0 }
+.item:disabled { opacity:.52 }
+.tile-name { min-width:0 }
+.playing button { padding:0; border:0; background:none }
+.playing button:focus-visible { outline-offset:2px }
+.playing b { box-shadow:2px 3px #050d09 }
+#modalBody p { line-height:1.55 }
+#modalBody .primary { color:#18241b; background:#d9bd82; border-color:#f0d7a0; font-weight:bold }
+@media (max-width:1050px) {
+  [data-theme=heat] .tile-meta { font-size:8px }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .desk-inner { grid-template-columns:minmax(65px,.36fr) minmax(0,1fr) }
+  .quote>div:first-child { min-width:0 }
+  .quote small { display:block; line-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .quote h3 { max-width:none; white-space:nowrap; font-size:12px }
+  .quote>div:last-child { flex:none; white-space:nowrap }
+  [data-theme=pc98] .panel { padding:1px }
+  [data-theme=room] .mast { min-height:30px }
+  [data-theme=room] .window,[data-theme=heat] .window,[data-theme=brass] .window { height:100% }
+  [data-theme=room] .dock .bar { padding-left:85px }
+  [data-theme=room] .workspace { margin-bottom:7px }
+  [data-theme=room] .portrait { height:calc(100% + 30px) }
+  [data-theme=brass] .order { padding:2px 4px 5px }
+  [data-theme=brass] .actions button { border-width:1px }
+  [data-theme=brass] .item { padding:1px; border-width:2px }
+  [data-theme=heat] .desk-inner { grid-template-rows:36px minmax(0,1fr) auto auto }
+  [data-theme=heat] .depth { display:flex; justify-content:space-between; gap:5px; font-size:9px; padding:2px 4px }
+  .depth>div { gap:3px }.depth>div:first-child { flex:1 }.depth span { font-size:9px }
+  [data-theme=heat] .tile-pct { font-size:15px }
+  [data-theme=heat] .tile-price { font-size:11px }
+  .tile-meta { align-self:start }.quote h3 { line-height:16px }
+  .tile-name { font-size:10.5px }
+}
+@media (orientation:portrait) { dialog::backdrop { background:transparent } }

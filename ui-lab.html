@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>上海滩股神</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./ui-lab.css">
+  <link rel="stylesheet" href="./ui-lab-themes.css">
+  <script defer src="./ui-lab-data.js"></script>
+  <script defer src="./ui-lab.js"></script>
+</head>
+<body data-theme="pc98">
+  <nav id="ribbon" aria-label="界面选型">
+    <div id="themes" class="controls">
+      <button data-theme="pc98" aria-pressed="true"><small>方案一 · </small>PC-98 陆家嘴终端</button>
+      <button data-theme="room"><small>方案二 · </small>外滩窗景沉浸室</button>
+      <button data-theme="brass"><small>方案三 · </small>黄铜交易所牌桌</button>
+      <button data-theme="heat"><small>方案四 · </small>暗金热力矩阵屏</button>
+    </div>
+    <div class="controls switches">
+      <button id="sceneSwitch" title="切换上海窗景(5地标)">窗景 <b id="sceneCount">5/5</b></button>
+      <button id="avatarSwitch" title="切换主角头像(6立绘)">立绘 <b id="avatarCount">1/6</b></button>
+      <button id="crt" aria-pressed="false" title="CRT开关">CRT <b>关</b></button>
+      <button id="fold" title="收起选型条" aria-label="收起选型条">▴</button>
+    </div>
+  </nav>
+  <button id="unfold" hidden aria-label="展开选型条" title="展开选型条">▾ 选型</button>
+  <main id="stage">
+    <header class="mast">
+      <div class="brand"><div class="emblem" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><h1>上海滩股神</h1></div>
+      <div class="accounts"><div><small>净资产</small><strong id="equity"></strong></div><div><small>可用资金</small><strong id="cash"></strong></div></div>
+      <div class="session"><span class="lamp"></span>模拟盘 <time id="clock">09:30:00</time></div>
+    </header>
+    <div class="workspace">
+      <section class="panel desk">
+        <h2 class="bar">策略交易台 <code id="deskCode">[601519]</code></h2>
+        <div class="desk-inner">
+          <figure class="window"><img id="sceneImg" src="./art/scene_lujiazui_night.png" alt="陆家嘴夜景"><figcaption id="landmark"></figcaption></figure>
+          <div class="quote"><div><small id="sector"></small><h3 id="deskName"></h3></div><div><strong id="price"></strong><b id="change"></b></div></div>
+          <div class="chart">
+            <div class="chart-head"><b>分时走势</b><span id="chartSpan"></span></div>
+            <canvas id="chart" role="img" aria-label="选中标的分时价格走势"></canvas>
+          </div>
+          <div class="order">
+            <div class="held"><span id="position">当前空仓</span><b id="pnl"></b></div>
+            <div class="order-settings">
+              <div class="setting"><span>仓位</span><div id="sizes" class="segments"><button data-value="10">10%</button><button data-value="25">25%</button><button data-value="50">50%</button><button data-value="100">全仓</button></div></div>
+              <div class="setting"><span>杠杆</span><div id="levers" class="segments"><button data-value="1">1x</button><button data-value="2">2x</button><button data-value="3">3x</button></div></div>
+            </div>
+            <div class="order-actions"><button data-order="1">做多买入</button><button data-order="-1">融券做空</button><button id="flat">平仓</button><button id="use">用卡</button></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel board">
+        <h2 class="bar">沪港美实时报盘 <code id="breadth"></code></h2>
+        <div class="board-inner"><div id="tabs" class="tabs" role="group" aria-label="市场类别"></div><div id="quotes" aria-label="标的报价"></div></div>
+      </section>
+    </div>
+    <section class="panel dock">
+      <h2 class="bar">主公与物品栏 <code id="stockCount"></code></h2>
+      <div class="dock-inner">
+        <div class="profile"><div class="portrait"><img id="avatarImg" src="./art/avatar_heir.png" alt="弄堂少东"></div>
+          <div class="bio"><h3>沈掌柜</h3><small>28岁 · 本地二代</small><div class="energy"><span>精力</span><b id="energy"></b></div><div class="meter"><i id="energyFill"></i></div><small>月净流 <b>+¥800</b></small></div>
+        </div>
+        <div class="actions" aria-label="主公行动">
+          <button data-act="draw"><i>♠</i>扎金花抽卡</button><button data-act="event"><i>✦</i>意外事件</button>
+          <button data-act="study"><i>⌕</i>外出调研</button><button data-act="rest"><i>☕︎</i>休整进修</button>
+        </div>
+        <div id="hand" aria-label="行动卡物品栏"></div>
+      </div>
+    </section>
+  </main>
+  <div id="rotate"><div class="rotate-phone" aria-hidden="true"></div><h2>请横屏游玩</h2></div>
+  <div id="toast" role="status"></div>
+  <dialog id="modal" aria-labelledby="modalTitle"><form method="dialog"><button aria-label="关闭">×</button></form><h2 id="modalTitle"></h2><div id="modalBody"></div></dialog>
+</body>
+</html>

@@ -1,0 +1,379 @@
+{
+    "width":  48,
+    "height":  64,
+    "faceCount":  52,
+    "imageCount":  53,
+    "back":  "back.png",
+    "suits":  {
+                  "s":  "黑桃",
+                  "h":  "红桃",
+                  "c":  "梅花",
+                  "d":  "方块"
+              },
+    "cards":  [
+                  {
+                      "id":  "s_1",
+                      "suit":  "s",
+                      "rank":  1,
+                      "label":  "A",
+                      "file":  "s_1.png"
+                  },
+                  {
+                      "id":  "s_2",
+                      "suit":  "s",
+                      "rank":  2,
+                      "label":  "2",
+                      "file":  "s_2.png"
+                  },
+                  {
+                      "id":  "s_3",
+                      "suit":  "s",
+                      "rank":  3,
+                      "label":  "3",
+                      "file":  "s_3.png"
+                  },
+                  {
+                      "id":  "s_4",
+                      "suit":  "s",
+                      "rank":  4,
+                      "label":  "4",
+                      "file":  "s_4.png"
+                  },
+                  {
+                      "id":  "s_5",
+                      "suit":  "s",
+                      "rank":  5,
+                      "label":  "5",
+                      "file":  "s_5.png"
+                  },
+                  {
+                      "id":  "s_6",
+                      "suit":  "s",
+                      "rank":  6,
+                      "label":  "6",
+                      "file":  "s_6.png"
+                  },
+                  {
+                      "id":  "s_7",
+                      "suit":  "s",
+                      "rank":  7,
+                      "label":  "7",
+                      "file":  "s_7.png"
+                  },
+                  {
+                      "id":  "s_8",
+                      "suit":  "s",
+                      "rank":  8,
+                      "label":  "8",
+                      "file":  "s_8.png"
+                  },
+                  {
+                      "id":  "s_9",
+                      "suit":  "s",
+                      "rank":  9,
+                      "label":  "9",
+                      "file":  "s_9.png"
+                  },
+                  {
+                      "id":  "s_10",
+                      "suit":  "s",
+                      "rank":  10,
+                      "label":  "10",
+                      "file":  "s_10.png"
+                  },
+                  {
+                      "id":  "s_11",
+                      "suit":  "s",
+                      "rank":  11,
+                      "label":  "J",
+                      "file":  "s_11.png"
+                  },
+                  {
+                      "id":  "s_12",
+                      "suit":  "s",
+                      "rank":  12,
+                      "label":  "Q",
+                      "file":  "s_12.png"
+                  },
+                  {
+                      "id":  "s_13",
+                      "suit":  "s",
+                      "rank":  13,
+                      "label":  "K",
+                      "file":  "s_13.png"
+                  },
+                  {
+                      "id":  "h_1",
+                      "suit":  "h",
+                      "rank":  1,
+                      "label":  "A",
+                      "file":  "h_1.png"
+                  },
+                  {
+                      "id":  "h_2",
+                      "suit":  "h",
+                      "rank":  2,
+                      "label":  "2",
+                      "file":  "h_2.png"
+                  },
+                  {
+                      "id":  "h_3",
+                      "suit":  "h",
+                      "rank":  3,
+                      "label":  "3",
+                      "file":  "h_3.png"
+                  },
+                  {
+                      "id":  "h_4",
+                      "suit":  "h",
+                      "rank":  4,
+                      "label":  "4",
+                      "file":  "h_4.png"
+                  },
+                  {
+                      "id":  "h_5",
+                      "suit":  "h",
+                      "rank":  5,
+                      "label":  "5",
+                      "file":  "h_5.png"
+                  },
+                  {
+                      "id":  "h_6",
+                      "suit":  "h",
+                      "rank":  6,
+                      "label":  "6",
+                      "file":  "h_6.png"
+                  },
+                  {
+                      "id":  "h_7",
+                      "suit":  "h",
+                      "rank":  7,
+                      "label":  "7",
+                      "file":  "h_7.png"
+                  },
+                  {
+                      "id":  "h_8",
+                      "suit":  "h",
+                      "rank":  8,
+                      "label":  "8",
+                      "file":  "h_8.png"
+                  },
+                  {
+                      "id":  "h_9",
+                      "suit":  "h",
+                      "rank":  9,
+                      "label":  "9",
+                      "file":  "h_9.png"
+                  },
+                  {
+                      "id":  "h_10",
+                      "suit":  "h",
+                      "rank":  10,
+                      "label":  "10",
+                      "file":  "h_10.png"
+                  },
+                  {
+                      "id":  "h_11",
+                      "suit":  "h",
+                      "rank":  11,
+                      "label":  "J",
+                      "file":  "h_11.png"
+                  },
+                  {
+                      "id":  "h_12",
+                      "suit":  "h",
+                      "rank":  12,
+                      "label":  "Q",
+                      "file":  "h_12.png"
+                  },
+                  {
+                      "id":  "h_13",
+                      "suit":  "h",
+                      "rank":  13,
+                      "label":  "K",
+                      "file":  "h_13.png"
+                  },
+                  {
+                      "id":  "c_1",
+                      "suit":  "c",
+                      "rank":  1,
+                      "label":  "A",
+                      "file":  "c_1.png"
+                  },
+                  {
+                      "id":  "c_2",
+                      "suit":  "c",
+                      "rank":  2,
+                      "label":  "2",
+                      "file":  "c_2.png"
+                  },
+                  {
+                      "id":  "c_3",
+                      "suit":  "c",
+                      "rank":  3,
+                      "label":  "3",
+                      "file":  "c_3.png"
+                  },
+                  {
+                      "id":  "c_4",
+                      "suit":  "c",
+                      "rank":  4,
+                      "label":  "4",
+                      "file":  "c_4.png"
+                  },
+                  {
+                      "id":  "c_5",
+                      "suit":  "c",
+                      "rank":  5,
+                      "label":  "5",
+                      "file":  "c_5.png"
+                  },
+                  {
+                      "id":  "c_6",
+                      "suit":  "c",
+                      "rank":  6,
+                      "label":  "6",
+                      "file":  "c_6.png"
+                  },
+                  {
+                      "id":  "c_7",
+                      "suit":  "c",
+                      "rank":  7,
+                      "label":  "7",
+                      "file":  "c_7.png"
+                  },
+                  {
+                      "id":  "c_8",
+                      "suit":  "c",
+                      "rank":  8,
+                      "label":  "8",
+                      "file":  "c_8.png"
+                  },
+                  {
+                      "id":  "c_9",
+                      "suit":  "c",
+                      "rank":  9,
+                      "label":  "9",
+                      "file":  "c_9.png"
+                  },
+                  {
+                      "id":  "c_10",
+                      "suit":  "c",
+                      "rank":  10,
+                      "label":  "10",
+                      "file":  "c_10.png"
+                  },
+                  {
+                      "id":  "c_11",
+                      "suit":  "c",
+                      "rank":  11,
+                      "label":  "J",
+                      "file":  "c_11.png"
+                  },
+                  {
+                      "id":  "c_12",
+                      "suit":  "c",
+                      "rank":  12,
+                      "label":  "Q",
+                      "file":  "c_12.png"
+                  },
+                  {
+                      "id":  "c_13",
+                      "suit":  "c",
+                      "rank":  13,
+                      "label":  "K",
+                      "file":  "c_13.png"
+                  },
+                  {
+                      "id":  "d_1",
+                      "suit":  "d",
+                      "rank":  1,
+                      "label":  "A",
+                      "file":  "d_1.png"
+                  },
+                  {
+                      "id":  "d_2",
+                      "suit":  "d",
+                      "rank":  2,
+                      "label":  "2",
+                      "file":  "d_2.png"
+                  },
+                  {
+                      "id":  "d_3",
+                      "suit":  "d",
+                      "rank":  3,
+                      "label":  "3",
+                      "file":  "d_3.png"
+                  },
+                  {
+                      "id":  "d_4",
+                      "suit":  "d",
+                      "rank":  4,
+                      "label":  "4",
+                      "file":  "d_4.png"
+                  },
+                  {
+                      "id":  "d_5",
+                      "suit":  "d",
+                      "rank":  5,
+                      "label":  "5",
+                      "file":  "d_5.png"
+                  },
+                  {
+                      "id":  "d_6",
+                      "suit":  "d",
+                      "rank":  6,
+                      "label":  "6",
+                      "file":  "d_6.png"
+                  },
+                  {
+                      "id":  "d_7",
+                      "suit":  "d",
+                      "rank":  7,
+                      "label":  "7",
+                      "file":  "d_7.png"
+                  },
+                  {
+                      "id":  "d_8",
+                      "suit":  "d",
+                      "rank":  8,
+                      "label":  "8",
+                      "file":  "d_8.png"
+                  },
+                  {
+                      "id":  "d_9",
+                      "suit":  "d",
+                      "rank":  9,
+                      "label":  "9",
+                      "file":  "d_9.png"
+                  },
+                  {
+                      "id":  "d_10",
+                      "suit":  "d",
+                      "rank":  10,
+                      "label":  "10",
+                      "file":  "d_10.png"
+                  },
+                  {
+                      "id":  "d_11",
+                      "suit":  "d",
+                      "rank":  11,
+                      "label":  "J",
+                      "file":  "d_11.png"
+                  },
+                  {
+                      "id":  "d_12",
+                      "suit":  "d",
+                      "rank":  12,
+                      "label":  "Q",
+                      "file":  "d_12.png"
+                  },
+                  {
+                      "id":  "d_13",
+                      "suit":  "d",
+                      "rank":  13,
+                      "label":  "K",
+                      "file":  "d_13.png"
+                  }
+              ]
+}
