@@ -1,0 +1,165 @@
+/* ── §2.2 & §6.3 约见面板：茶座场景底 + 半透明木框对话框 + 居中 420px 递出情报卡 ── */
+.panel-shade.action .meeting-v2 {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(8, 12, 10, 0.5) 0%, rgba(8, 12, 10, 0.78) 48%, rgba(8, 12, 10, 0.95) 100%),
+    var(--meeting-scene) center/cover no-repeat;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.panel-shade.action .dialogue-box {
+  background: #0c1410eb;
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+  min-height: 68px;
+}
+.npc-tier-badge {
+  padding: 2px 7px;
+  font-size: 12px;
+  font-family: var(--px);
+  border: 1px solid currentColor;
+}
+.tier-badge-normal { color: #B8C4BC; }
+.tier-badge-blue { color: #79A5B9; }
+.tier-badge-purple { color: #C2A47E; }
+.tier-badge-gold { color: #F4D58C; }
+.tier-badge-red { color: #FF786B; }
+.meet-cap-tag {
+  color: var(--stat-charm);
+  font-size: 12px;
+}
+
+/* 居中递出情报卡（必须点击关闭） */
+.intel-deliver-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgba(6, 10, 8, 0.64);
+}
+.intel-deliver-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(420px, 94%);
+}
+.intel-card-deliver {
+  width: 100%;
+  background: #EFE4C8;
+  color: #2B2418;
+  border: 2px solid var(--intel-copper);
+  border-top-width: 5px;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.72);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: intel-deliver-in 250ms steps(5) both;
+}
+.intel-card-deliver.dir-up { border-top-color: var(--up); }
+.intel-card-deliver.dir-down { border-top-color: var(--down); }
+.intel-card-deliver.dir-flat { border-top-color: var(--gold); }
+.intel-card-deliver.fly-out {
+  animation: intel-fly-dock 250ms steps(5) forwards;
+}
+@keyframes intel-deliver-in {
+  0% { transform: translateY(-20px) scale(0.84); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes intel-fly-dock {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(110px, 190px) scale(0.22); }
+}
+.intel-deliver-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #C2AE83;
+}
+.intel-deliver-head strong,
+.intel-deliver-head b {
+  font-size: 12px;
+  font-family: var(--px);
+  color: #2B2418;
+}
+.intel-deliver-asset {
+  font: 24px/1.15 var(--px);
+  color: #2B2418;
+  margin-bottom: 4px;
+}
+.intel-deliver-signal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+}
+.intel-deliver-arrows {
+  font: 36px/1 var(--px);
+  flex: none;
+}
+.intel-deliver-arrows.up { color: #B82920; }
+.intel-deliver-arrows.down { color: #127045; }
+.intel-deliver-arrows.flat { color: #9A742B; }
+.intel-deliver-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.intel-deliver-desc strong {
+  font-size: 16px;
+  font-family: var(--sans);
+  color: #2B2418;
+}
+.intel-mag-band {
+  color: #365B6D;
+  font-weight: 700;
+}
+.intel-card-deliver .intel-card-quote {
+  color: #3A3020;
+  background: rgba(184, 125, 75, 0.14);
+  padding: 8px 10px;
+}
+.intel-card-deliver .intel-card-actions {
+  display: flex;
+  gap: 10px;
+}
+.intel-card-deliver .intel-card-actions button {
+  flex: 1;
+  min-height: 38px;
+  font-size: 12px;
+}
+.intel-card-deliver .intel-card-actions button:not(.entry-cta) {
+  background: #DFD0AA;
+  color: #2B2418;
+  border-color: #9C835A;
+}
+.meeting-float-below {
+  padding: 6px 14px;
+  background: rgba(12, 20, 16, 0.92);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font: 15px/1.2 var(--sans);
+  box-shadow: 3px 3px 0 #000;
+}
+@media (max-height: 520px) {
+  .intel-deliver-arrows {
+    font-size: 24px;
+  }
+  .intel-card-deliver {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intel-card-deliver,
+  .intel-card-deliver.fly-out {
+    animation: none;
+  }
+}

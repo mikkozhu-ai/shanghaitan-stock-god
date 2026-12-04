@@ -18,20 +18,37 @@ export function completedBars(g: Game, category: Category) {
   return g.week || g.tick >= BARS_PER_DAY ? BARS_PER_SESSION : 0
 }
 
-function MiniLine({ values }: { values: number[] }) {
-  const high = Math.max(...values), low = Math.min(...values)
-  const points = values.map((v, i) => {
-    const x = 1 + i * 70 / Math.max(1, values.length - 1)
-    return [x, high === low ? 6 : 11 - (v - low) / (high - low) * 10].join(',')
-  }).join(' ')
-  return <svg className="mini-line" viewBox="0 0 72 12" aria-hidden="true">
-    <path d="M0 6H72" stroke="var(--line)" strokeDasharray="2 3" />
-    {values.length > 1 ? <polyline points={points} stroke="currentColor" fill="none" /> : <rect x="0" y="5" width="2" height="2" fill="currentColor" />}
+/** 迷你分时面积图：横轴按全天柱数铺开（盘中从左往右长），纵轴以开盘价为基线 */
+function MiniArea({ values, open, total }: { values: number[]; open: number; total: number }) {
+  const high = Math.max(open, ...values), low = Math.min(open, ...values)
+  const y = (v: number) => high === low ? 12 : 2 + (high - v) / (high - low) * 20
+  const x = (i: number) => +(i * 100 / Math.max(1, total)).toFixed(2)
+  const base = +y(open).toFixed(2)
+  const line = values.map((v, i) => x(i) + ',' + y(v).toFixed(2)).join(' ')
+  return <svg className="mini-line" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+    <path d={`M0 ${base}H100`} className="mini-base" vectorEffect="non-scaling-stroke" />
+    {values.length > 1 && <>
+      <polygon points={`0,${base} ${line} ${x(values.length - 1)},${base}`} className="mini-fill" />
+      <polyline points={line} className="mini-stroke" vectorEffect="non-scaling-stroke" />
+    </>}
   </svg>
 }
-function heat(pct: number) {
-  const strength = Math.min(1, Math.abs(pct) / 5) * 100
-  return `color-mix(in srgb, var(--${pct < 0 ? 'down' : 'up'}-bg) ${strength}%, var(--bg-2))`
+
+/**
+ * 热力分档：4 档离散色阶，阈值按资产类别的日波动归一，
+ * 让国债 ±0.1% 和个股 ±2% 在各自页签里同样“亮得起来”。
+ */
+const heatSteps: Record<Category, readonly number[]> = {
+  cn: [.3, 1, 2.5, 5],
+  global: [.3, 1, 2.5, 5],
+  fi: [.04, .12, .35, 1],
+  comm: [.4, 1.2, 3, 6],
+  alt: [.2, .6, 1.5, 4],
+}
+export function heatLevel(pct: number, category: Category) {
+  const size = Math.abs(pct)
+  const level = heatSteps[category].filter(step => size >= step).length
+  return level ? (pct < 0 ? 'd' : 'u') + level : '0'
 }
 
 interface CornerBadge { key: string; glyph: string; className: string; title: string; style?: CSSProperties }
@@ -113,6 +130,7 @@ function QuoteTile({
   const warn = (g.contacts.b01 || q.insight.includes('减记') || signals.some(s => !!s.creditWarning)) &&
     hasPendingDefault(q, a.category, g.tick + Number(g.closed))
   const values = bars ? [q.open, ...q.history.slice(-bars)] : [q.price]
+  const total = a.category === 'comm' ? BARS_PER_DAY : BARS_PER_SESSION
   const limitState = q.limitState
   const heldLimitUp = limitState === 'up' && side === 'long'
 
@@ -134,12 +152,17 @@ function QuoteTile({
     ? (isTargetValidForCard(targetCard, a, g) ? ' is-card-valid' : ' is-card-dim')
     : ''
 
-  return <button className={'quote px-raised' + (limitState ? ' is-limit-' + limitState : '') + targetClass} style={{ '--c': heat(pct) } as CSSProperties} aria-pressed={selected} onClick={() => select(a)}>
-    <span className="tile-head"><strong>{a.name}</strong><span className="badges">{side || g.homes[a.id] ? <i>{side === 'short' ? '空' : '多'}</i> : null}
+  const pnlLabel = heldPnl === null ? '' : (heldPnl >= 0 ? '+' : '−') + yuan(Math.abs(heldPnl))
+  const hasFoot = heldPnl !== null || intelBadges.length > 0
+  return <button className={'quote px-raised' + (limitState ? ' is-limit-' + limitState : '') + targetClass} data-heat={heatLevel(pct, a.category)} aria-pressed={selected} onClick={() => select(a)}>
+    <span className="tile-head"><strong>{a.name}</strong><span className="badges">{side || g.homes[a.id] ? <i className="side-badge">{side === 'short' ? '空' : '多'}</i> : null}
       {(active(g, 'shield', a.id) || active(g, 'put', a.id)) && <PixelIcon name="shield" />}
-      {a.rating && <i>{a.rating}</i>}{!!warn && <i className="warn" title="违约预警">!</i>}</span></span>
+      {a.rating && <i>{a.rating}</i>}{!!warn && <i className="warn" title="违约预警">!</i>}</span>
+      {heldPnl !== null && <small className={'head-pnl ' + tone(heldPnl)}>{pnlLabel}</small>}
+    </span>
     <span className="tile-meta-row">
       <small className="tile-code">{a.code}</small>
+      <small className="tile-price">{quotePrice(q.price)}</small>
       {(activeEffectBadge || limitState) && (
         <span className="tile-status-pills">
           {activeEffectBadge && (
@@ -162,22 +185,25 @@ function QuoteTile({
     </span>
     <span className={'tile-mid ' + tone(pct)}>
       <b className={'heat-pct ' + tone(pct)}>{percent(pct)}</b>
-      <MiniLine values={values} />
+      <small className="tile-price tile-price-mid">{quotePrice(q.price)}</small>
     </span>
-    <span className={'tile-foot ' + tone(pct)}>
-      {heldPnl !== null ? (
-        <span key={heldPnl} className={'tile-pnl ' + tone(heldPnl)}>
-          {heldPnl >= 0 ? '浮盈 +' : '浮亏 −'}{yuan(Math.abs(heldPnl))}
-        </span>
-      ) : (
-        <span className="tile-price">{quotePrice(q.price)}</span>
-      )}
-      {!!intelBadges.length && (
-        <span className="tile-intel-badges" aria-label="标的情报角标">
-          {intelBadges.map(b => <i key={b.key} className={b.className} title={b.title} style={b.style}>{b.glyph}</i>)}
-        </span>
-      )}
+    <span className={'tile-spark ' + tone(pct)}>
+      <MiniArea values={values} open={q.open} total={total} />
     </span>
+    {hasFoot && (
+      <span className="tile-foot">
+        {heldPnl !== null && (
+          <span key={heldPnl} className={'tile-pnl ' + tone(heldPnl)}>
+            <span className="pnl-word">{heldPnl >= 0 ? '浮盈 ' : '浮亏 '}</span>{pnlLabel}
+          </span>
+        )}
+        {!!intelBadges.length && (
+          <span className="tile-intel-badges" aria-label="标的情报角标">
+            {intelBadges.map(b => <i key={b.key} className={b.className} title={b.title} style={b.style}>{b.glyph}</i>)}
+          </span>
+        )}
+      </span>
+    )}
     <span className="tick-flash" ref={flash} aria-hidden="true" />
   </button>
 }

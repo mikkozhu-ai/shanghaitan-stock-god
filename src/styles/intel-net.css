@@ -1,0 +1,336 @@
+/* ── §1.2 & §6.3 情报网：深色桌面与纸质档案 ── */
+.panel-shade.mail .panel-shell {
+  background: var(--bg-1);
+  color: var(--ink);
+  border-color: var(--gold-lo);
+}
+.panel-shade.mail .panel-head {
+  background: linear-gradient(180deg, rgba(43, 36, 24, 0.94), rgba(43, 36, 24, 0.88));
+  color: #F4E7C8;
+}
+.panel-shade.mail .panel-body.mail-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  background: var(--bg-1);
+  color: var(--ink);
+  border-color: var(--gold-lo);
+}
+.panel-shade.mail .mail-reader,
+.panel-shade.mail .mail-reader h3,
+.panel-shade.mail .mail-reader p,
+.panel-shade.mail .mail-reader b,
+.panel-shade.mail .news-structured,
+.panel-shade.mail .news-structured dd,
+.panel-shade.mail .news-structured b,
+.panel-shade.mail .intel-detail-card,
+.panel-shade.mail .intel-detail-card h3,
+.panel-shade.mail .intel-detail-card p,
+.panel-shade.mail .intel-detail-quote,
+.panel-shade.mail .intel-book-foot,
+.panel-shade.mail .intel-book-foot b,
+.panel-shade.mail .commission-card,
+.panel-shade.mail .commission-card b,
+.panel-shade.mail .commission-card p,
+.panel-shade.mail .statement,
+.panel-shade.mail .macro-report,
+.panel-shade.mail .macro-report h3,
+.panel-shade.mail .macro-report-dl dd,
+.panel-shade.mail .macro-cat-chip,
+.panel-shade.mail .report-panel h3,
+.panel-shade.mail .report-panel h4,
+.panel-shade.mail .report-panel th,
+.panel-shade.mail .report-panel td,
+.panel-shade.mail .battle-report b {
+  color: #2B2418;
+}
+.panel-shade.mail .commissions-head strong, .panel-shade.mail .empty, .panel-shade.mail .empty p {
+  color: var(--ink-2);
+}
+.panel-shade.mail .list-row strong,
+.panel-shade.mail .list-row .row-info {
+  color: #2B2418;
+}
+.panel-shade.mail .list-row[aria-pressed="true"],
+.panel-shade.mail .list-row[aria-current="true"],
+.panel-shade.mail .list-row.selected {
+  background: #2B2418;
+  color: #F4E7C8;
+  border-color: #2B2418;
+  box-shadow: inset 4px 0 0 var(--intel-copper);
+}
+.panel-shade.mail .list-row[aria-pressed="true"] strong,
+.panel-shade.mail .list-row[aria-pressed="true"] small,
+.panel-shade.mail .list-row[aria-pressed="true"] .row-info,
+.panel-shade.mail .list-row[aria-current="true"] strong,
+.panel-shade.mail .list-row[aria-current="true"] small,
+.panel-shade.mail .list-row[aria-current="true"] .row-info {
+  color: #F4E7C8;
+}
+.panel-shade.mail .news-structured dt,
+.panel-shade.mail .macro-report-dl dt,
+.panel-shade.mail .macro-timeline em,
+.panel-shade.mail .news-arrow {
+  color: #7A4B16;
+}
+.panel-shade.mail .news-actual-row {
+  padding-top: 4px;
+  border-top: 1px dashed var(--paper-line);
+}
+.panel-shade.mail .news-actual-row dt {
+  color: #2B2418;
+}
+.panel-shade.mail .news-impact-chip,
+.panel-shade.mail .macro-cat-chip {
+  background: #E2D4B0;
+  border: 1px solid #9C835A;
+}
+.panel-shade.mail .news-live {
+  color: #8A4D10;
+  font-weight: 700;
+}
+.panel-shade.mail .news-done {
+  color: #5C4E37;
+}
+.panel-shade.mail .intel-status-pill {
+  background: #E2D4B0;
+  border: 1px solid #9C835A;
+  color: #2B2418;
+}
+.panel-shade.mail .intel-conf-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  font: 12px/1.3 var(--px);
+  font-weight: 600;
+  background: #E2D4B0;
+  border: 1px solid #9C835A;
+  color: #4A3B24;
+  vertical-align: middle;
+}
+.panel-shade.mail .intel-book-list .src-glyph {
+  color: #7A4B16;
+}
+.panel-shade.mail .list-row[aria-pressed="true"] .src-glyph {
+  color: #F4D58C;
+}
+.panel-shade.mail .intel-spark {
+  background: #E7DABA;
+  border-color: var(--paper-line);
+}
+.panel-shade.mail .macro-report {
+  background: var(--paper) url("../assets/ui/tex_paper.png") repeat;
+  border: 1px solid var(--paper-line);
+  border-color: var(--paper-line);
+  box-shadow: 3px 3px 0 #000000a6;
+}
+.panel-shade.mail .mail-reader {
+  padding: 14px 16px;
+}
+.mail-choices-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--paper-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mail-choices-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mail-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 12px;
+  text-align: left;
+}
+.mail-choice-btn b {
+  font-size: 15px;
+  font-family: var(--sans);
+}
+.mail-choice-btn small {
+  font-size: 13px;
+  font-family: var(--sans);
+}
+.dossier-paper-decor {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+.dossier-clip {
+  width: 14px;
+  height: 26px;
+  border: 2px solid #5B5042;
+  border-radius: 6px;
+  transform: rotate(12deg);
+  opacity: .8;
+  border-color: #8A7E69;
+}
+.dossier-stamp {
+  padding: 2px 8px;
+  font: 12px/1.2 var(--px);
+  color: #B43226;
+  border: 2px solid #B43226;
+  transform: rotate(-6deg);
+  opacity: .72;
+  letter-spacing: .12em;
+  font-size: 12px;
+}
+.panel-shade.mail .panel-list, .panel-shade.mail .panel-detail, .panel-shade.mail .intel-book {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-2);
+}
+.panel-shade.mail .intel-net-folder {
+  background: transparent;
+  color: var(--paper-ink);
+}
+.panel-shade.mail .intel-net-folder {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+  width: 100%;
+  border-color: var(--line);
+}
+.panel-shade.mail .intel-net-split {
+  display: grid;
+  grid-template-columns: minmax(250px, 34%) 1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.panel-shade.mail .intel-net-empty-full {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+}
+.panel-shade.mail .intel-book-filters {
+  padding-right: 124px;
+  border-bottom-color: var(--paper-line);
+  color: var(--ink-2);
+}
+.panel-shade.mail .intel-asset-select,
+.panel-shade.mail .intel-asset-select span {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-family: var(--px);
+}
+.panel-shade.mail .list-row {
+  background: var(--paper) url("../assets/ui/tex_paper.png") repeat;
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-line);
+  box-shadow: none;
+}
+.panel-shade.mail .intel-detail-card,
+.panel-shade.mail .mail-reader,
+.panel-shade.mail .intel-book-foot,
+.panel-shade.mail .commission-card,
+.panel-shade.mail .news-structured,
+.panel-shade.mail .report-panel,
+.panel-shade.mail .battle-report {
+  background: var(--paper) url("../assets/ui/tex_paper.png") repeat;
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-line);
+  box-shadow: 3px 3px 0 #000000a6;
+}
+.panel-shade.mail .statement {
+  background: var(--paper) url("../assets/ui/tex_paper.png") repeat;
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-line);
+  box-shadow: 3px 3px 0 #000000a6;
+  padding: 10px;
+}
+.panel-shade.mail small,
+.panel-shade.mail dt,
+.panel-shade.mail .row-copy small,
+.panel-shade.mail .intel-detail-meta {
+  color: var(--paper-ink-2);
+}
+.panel-shade.mail .list-row[aria-pressed="true"] small,
+.panel-shade.mail .list-row[aria-current="true"] small {
+  color: #E6D3A8;
+}
+.panel-shade.mail .up { color: var(--paper-up); }
+.panel-shade.mail .down { color: var(--paper-down); }
+.panel-shade.mail :is(.mail-reader, .commission-card, .intel-detail-card) button {
+  background: #E7DABA;
+  color: var(--paper-ink);
+  border-color: #9C835A;
+  box-shadow: inset 0 -2px rgba(43, 36, 24, 0.22);
+}
+.panel-shade.mail select {
+  background: #EFE4C8;
+  color: var(--paper-ink);
+  border: 1px solid #9C835A;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* 委托条（情报网 · 来信页顶部） */
+.commissions-strip {
+  padding: 8px 10px;
+  background: rgba(184, 125, 75, 0.14);
+  border-bottom: 1px solid var(--paper-line);
+}
+.commissions-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.commissions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.commission-card {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.commission-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.commission-avatar {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  overflow: hidden;
+  display: block;
+  border: 1px solid var(--intel-copper);
+  background: #1A140D;
+}
+.commission-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.commission-card p {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.panel-shade.mail .row-copy strong { font: 14px/1.3 var(--sans); font-weight: 700; }
+.panel-shade.mail .statement :is(.report-panel, .battle-report, .macro-report) { box-shadow: none; background: var(--paper-hi); }
+.panel-shade.mail .intel-book-filters > small,
+.panel-shade.mail .commissions-head small,
+.panel-shade.mail .intel-net-folder > small { color: var(--ink-3); }
+.panel-shade.mail .commissions-strip { background: var(--bg-2); border-bottom-color: var(--line); }
+.panel-shade.mail .empty-art { color: var(--gold-lo); }
+.panel-shade.mail .mail-body:not(:has(.list-row, .mail-reader, .intel-detail-card, .commission-card, .news-structured, .statement, .intel-book-foot)) .dossier-paper-decor { display: none; }

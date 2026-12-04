@@ -126,6 +126,15 @@ export function Statement({ bill }: { bill: MonthlyStatement }) {
       <MacroReportView report={bill.macroReport} />
     ) : (
       <>
+        {/* 结论先行：这个月到底是赚是亏，放在所有明细之前 */}
+        <section className="statement-hero" aria-label={period + '结论'}>
+          <div className="statement-hero-main">
+            <small>净资产变动</small>
+            <b className={tone(summary.netWorthChange)}>{summary.netWorthChange >= 0 ? '+' : '−'}{yuan(Math.abs(summary.netWorthChange))}</b>
+          </div>
+          <Metric label={period + '净现金流'} value={summary.netCashFlow} />
+          {annual && <Metric label="年度收益率" value={annual.annualReturnPct} pct />}
+        </section>
         {!annual && bill.battleReport && <BattleReportBar report={bill.battleReport} />}
         {!annual && (bill.careerTitle || bill.overdraftInterest || bill.forcedLiquidation) && (
           <div className="statement-status-bar px-inset">
@@ -140,10 +149,6 @@ export function Statement({ bill }: { bill: MonthlyStatement }) {
           <div className="report-flows">
             <section><h4>个人收入流</h4><Lines names={income} values={summary.income} /></section>
             <section><h4>个人支出流</h4><Lines names={expenses} values={summary.expenses} /></section>
-          </div>
-          <div className="report-kpis report-net"><Metric label={period + '净现金流'} value={summary.netCashFlow} />
-            <Metric label="净资产变动" value={summary.netWorthChange} />
-            {annual && <Metric label="年度收益率" value={annual.annualReturnPct} pct />}
           </div>
           <h4>五维成长</h4><dl className="report-growth">{statKeys.map(k =>
             <div key={k}><dt>{statNames[k]}</dt><dd>{summary.statGrowth[k] >= 0 ? '+' : ''}{summary.statGrowth[k]}</dd></div>)}</dl>

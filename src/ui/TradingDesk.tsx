@@ -7,6 +7,7 @@ import { hasStatUnlock } from '../sim/statUnlocks'
 import { profit, quoteOrder, sizes, type Size } from '../sim/trading'
 import { change, percent, quotePrice, tone, yuan } from './format'
 import { IntelStrip } from './IntelStrip'
+import { PixelIcon } from './Visuals'
 import { completedBars } from './MarketGrid'
 import { SparklineSvg, type SparkPreview } from './SparklineSvg'
 import type { Send } from './Workspace'
@@ -74,9 +75,9 @@ export function LeftTradingDesk({
     )}
     {a.category === 'cn' || a.category === 'global' ? <small>股息 {(dividendRate(g, a.id) * 100).toFixed(1)}%（半年结）</small> :
       a.coupon !== undefined ? <small>票息 {(a.coupon * 100).toFixed(1)}%（半年结）　{a.rating}</small> : a.down ? <small>月租 {yuan(a.rent!)}</small> : null}
-    <SparklineSvg q={q} bars={completedBars(g, a.category)} category={a.category} preview={sparkPreview} />
+    <SparklineSvg q={q} bars={completedBars(g, a.category)} category={a.category} preview={sparkPreview} cost={position?.entry} />
     <IntelStrip g={g} assetId={a.id} highlightSignalId={highlightSignalId} onOpenMail={onOpenMail} />
-    <div className="holding">{closure && <small>{closure}</small>}{position ? (
+    <div className="holding">{position ? (
       <div className="holding-hero">
         <small>{position.side === 'long' ? '多' : '空'} · 成本 {yuan(position.entry)} · {percent(posRetPct)}</small>
         <b className={`holding-pnl-big ${tone(posPnl)} ${intensity}`}>
@@ -84,7 +85,18 @@ export function LeftTradingDesk({
         </b>
       </div>
     ) : home ? <span>贷款余额 {yuan(home.loan)}</span> : <small>暂无持仓</small>}</div>
-    <div className="ticket px-inset">{a.down ? <div className="property-order">
+    <div className="ticket px-inset" data-closed={!!closure}>
+      {/* 休市时用一块状态牌替代整排灰掉的下单按钮；按钮仍在 DOM 里，只是视觉隐藏 */}
+      {closure && (
+        <div className="closed-plate" role="status">
+          <PixelIcon name="moon" />
+          <span className="closed-copy">
+            <b>休市</b>
+            <small>{closure.split(' · ')[1] ?? closure}</small>
+          </span>
+        </div>
+      )}
+      {a.down ? <div className="property-order">
       <button className="px-raised" disabled={!!closure || !!home} onClick={() => send({ type: 'mortgage', id: a.id })}>按揭首付 {Math.round(a.down * 100)}%</button>
       <button className="px-raised" disabled={!!closure || !!home} onClick={() => send({ type: 'buyHome', id: a.id })}>全款买入</button>
       <button className="px-raised" disabled={!!closure || !home} onClick={() => send({ type: 'sellHome', id: a.id })}>卖出结清</button></div> : <>

@@ -17,11 +17,14 @@ export function SparklineSvg({
   bars,
   category,
   preview,
+  cost,
 }: {
   q: Quote
   bars: number
   category: Category
   preview?: SparkPreview | null
+  /** 持仓成本价：画一条成本线，超出当日波动范围时贴边显示 */
+  cost?: number
 }) {
   const plotId = useId()
   const region = useRef<HTMLDivElement>(null)
@@ -59,6 +62,7 @@ export function SparklineSvg({
   const guardY = preview?.kind === 'guard' && preview.guardPrice
     ? Math.max(6, Math.min(size.height - 6, y(preview.guardPrice)))
     : null
+  const costY = cost ? Math.max(6, Math.min(size.height - 6, y(cost))) : null
 
   return (
     <div className="plot px-inset">
@@ -89,11 +93,17 @@ export function SparklineSvg({
             {guardY !== null && (
               <path d={`M0 ${guardY}H${size.width}`} fill="none" stroke="#A8B86A" strokeWidth="1.8" strokeDasharray="4 3" opacity="0.9" />
             )}
+            {costY !== null && (
+              <g className="chart-cost">
+                <path d={`M0 ${costY}H${size.width}`} />
+                <text x="4" y={Math.max(12, costY - 4)}>成本 {money(cost!)}</text>
+              </g>
+            )}
             <rect x={x(last) - 2} y={y(q.price) - 2} width="4" height="4" fill="currentColor" />
           </svg>
         </div>
         <div className="axis-rail">
-          <span className="last-price" style={{ top: `clamp(.5rem, ${y(q.price)}px, calc(100% - .5rem))` }}>{money(q.price)}</span>
+          <span className="last-price" style={{ top: `clamp(.5rem, ${(100 * y(q.price) / size.height).toFixed(2)}%, calc(100% - .5rem))` }}>{money(q.price)}</span>
         </div>
       </div>
       <footer>{labels.map(label => <span key={label}>{label}</span>)}</footer>

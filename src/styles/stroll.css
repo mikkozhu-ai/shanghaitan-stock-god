@@ -115,8 +115,8 @@
   padding-bottom: 6px;
 }
 .stroll-district-head h3 {
-  font-size: 20px;
-  color: var(--gold-hi);
+  font-size: 24px;
+  color: var(--gold);
   display: inline;
   margin-right: 8px;
 }
@@ -137,8 +137,8 @@
   padding: 6px 10px;
   background: var(--bg-0);
   border-left: 3px solid var(--gold);
-  color: var(--gold-hi);
-  font-size: 13px;
+  color: var(--gold);
+  font-size: 12px;
 }
 
 /* 3 张横排场所卡 */
@@ -181,23 +181,22 @@
   height: 24px;
 }
 .venue-kind {
-  font-size: 11px;
   padding: 1px 5px;
   background: var(--bg-0);
   border: 1px solid var(--line);
   color: var(--ink-2);
 }
-.venue-kind.kind-social { color: var(--gold-hi); border-color: var(--gold-lo); }
+.venue-kind.kind-social { color: var(--gold); border-color: var(--gold-lo); }
 .venue-kind.kind-night { color: #A7D4EE; border-color: #466882; }
 .venue-kind.kind-rest { color: var(--down); border-color: #1F5C41; }
 .venue-name {
-  font-size: 14px;
+  font-size: 12px;
   color: var(--ink);
   line-height: 1.25;
 }
 .venue-cost {
   font-size: 12px;
-  color: var(--gold-hi);
+  color: var(--gold);
 }
 .venue-reason {
   color: var(--ink-2);
@@ -220,7 +219,7 @@
   width: 100%;
   padding: 4px 6px;
   font-size: 12px;
-  color: var(--gold-hi);
+  color: var(--gold);
 }
 
 /* 商店视图 */
@@ -241,8 +240,8 @@
   gap: 2px;
 }
 .set-progress strong {
-  color: var(--gold-hi);
-  font-size: 14px;
+  color: var(--gold);
+  font-size: 12px;
 }
 
 /* 此区人物（头像 + 剪影） */
@@ -262,8 +261,8 @@
 }
 .residents-head h4 {
   margin: 0;
-  font-size: 14px;
-  color: var(--gold-hi);
+  font-size: 12px;
+  color: var(--gold);
 }
 .residents-grid {
   display: flex;
@@ -294,8 +293,8 @@
 }
 .resident-chip b,
 .sil-meta b { font-size: 12px; }
-.resident-chip small,
-.sil-meta small { font-size: 11px; color: var(--ink-2); }
+.resident-chip small { font-size: 12px; color: var(--ink-2); }
+.sil-meta small { color: var(--ink-2); }
 
 .resident-silhouette {
   background: var(--bg-1);
@@ -309,7 +308,7 @@
   place-items: center;
   background: var(--bg-0);
   border: 1px solid var(--line);
-  font-size: 14px;
+  font-size: 12px;
 }
 .tier-sil-normal { border-left-color: #96A39A; }
 .tier-sil-normal .sil-icon { color: #96A39A; }
@@ -353,10 +352,10 @@
   flex-direction: column;
   gap: 6px;
 }
-.reveal-npc-info h3 { font-size: 22px; color: var(--gold-hi); }
+.reveal-npc-info h3 { font-size: 24px; color: var(--gold); }
 .reveal-passive { font: 14px/1.5 var(--sans); color: var(--ink); }
 .reveal-beat-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.beat-chip { padding: 2px 6px; font-size: 12px; background: var(--bg-0); color: var(--gold-hi); }
+.beat-chip { padding: 2px 6px; font-size: 12px; background: var(--bg-0); color: var(--gold); }
 
 /* 城市事件弹窗 */
 .city-event-body {
@@ -380,7 +379,7 @@
   height: 100%;
   object-fit: cover;
 }
-.city-event-body h3 { font-size: 18px; color: var(--gold-hi); }
+.city-event-body h3 { font-size: 24px; color: var(--gold); }
 .city-event-body p { font: 14px/1.6 var(--sans); color: var(--ink); }
 .city-event-choices {
   display: flex;
@@ -396,7 +395,7 @@
   text-align: left;
   width: 100%;
 }
-.city-choice-btn strong { font-size: 14px; color: var(--ink); }
+.city-choice-btn strong { font-size: 12px; color: var(--ink); }
 .city-choice-btn small { font-size: 12px; color: var(--gold); }
 
 /* 人物面板：装备套装（集齐 3 件连金线） */
@@ -423,10 +422,10 @@
 }
 .equip-set-head strong {
   font-size: 12px;
-  color: var(--gold-hi);
+  color: var(--gold);
 }
 .equip-set-head small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 .equip-set-items {
@@ -452,7 +451,7 @@
   align-items: center;
   gap: 2px;
   padding: 3px 4px;
-  font-size: 11px;
+  font-size: 12px;
   background: var(--bg-0);
   white-space: nowrap;
   overflow: hidden;
@@ -463,19 +462,19 @@
 .equip-set-items [data-owned=false] svg { opacity: .28; }
 .equip-set-row[data-complete=true] .equip-set-items [data-owned=true] {
   border-color: var(--gold);
-  color: var(--gold-hi);
+  color: var(--gold);
 }
 
 /* 矮屏适配（844x390：隐藏地图只显示 6 城区列表，紧凑场所卡） */
 @media (max-height: 520px) {
   .stroll-map-box { display: none; }
   .stroll-v2-detail { gap: 5px; }
-  .stroll-district-head h3 { font-size: 16px; }
+  .stroll-district-head h3 { font-size: 12px; }
   .venue-cards { gap: 5px; }
   .venue-card { padding: 5px 6px; min-height: 92px; gap: 3px; }
   .venue-card-top .pixel-icon { width: 18px; height: 18px; }
   .venue-name { font-size: 12px; }
-  .venue-effect { font-size: 11px; }
+  .venue-effect { font-size: 12px; }
   .district-residents { padding: 5px 6px; gap: 4px; }
   .resident-chip,
   .resident-silhouette { padding: 2px 5px; min-width: 78px; }

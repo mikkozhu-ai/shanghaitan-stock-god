@@ -1,20 +1,42 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { categories } from '../content/assets'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { assets, categories } from '../content/assets'
 import { avatarFaceBox, origins, type Gender, type OriginId } from '../content/origins'
 import { statKeys, statRules, type Stat } from '../content/places'
 import { npcById } from '../content/roster'
-import { sceneList, type ShanghaiScene } from '../content/scenes'
+import { scenes } from '../content/scenes'
 import { stamp } from '../sim/macro'
 import { assetById, type Profile } from '../sim/model'
-import { startingAge } from '../sim/state'
+import { projectBill } from '../sim/billing'
+import { createGame, startingAge } from '../sim/state'
 import { salaryMultiplier } from '../sim/stats'
 import type { Archive } from '../sim/storage'
 import { Dialog } from './Dialog'
-import { avatarPath, faceBoxImgStyle, yuan } from './format'
+import { avatarPath, faceBoxImgStyle, percent, quotePrice, tone, yuan } from './format'
 import { PixelIcon, statNames } from './Visuals'
 
 const originIds = Object.keys(origins) as OriginId[]
 const shortStamp = (week: number) => stamp(week).replace(' · ', ' ')
+const sum = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0)
+
+/** 开屏底边的行情跑马灯：只是氛围装饰，涨跌幅是随机生成的假数据 */
+function TitleTicker() {
+  const [items] = useState(() => assets
+    .filter(a => a.category === 'cn' || a.category === 'global' || a.category === 'comm')
+    .map(a => ({ id: a.id, name: a.name, code: a.code, price: a.price, pct: (Math.random() + Math.random() - 1) * 5.2 })))
+  const row = (copy: number) => (
+    <div className="ticker-row" key={copy}>
+      {items.map(item => (
+        <span key={item.id} className="ticker-item">
+          <i>{item.code}</i>
+          <b>{item.name}</b>
+          <span>{quotePrice(item.price * (1 + item.pct / 100))}</span>
+          <em className={tone(item.pct)}>{item.pct >= 0 ? '▲' : '▼'}{percent(item.pct)}</em>
+        </span>
+      ))}
+    </div>
+  )
+  return <div className="title-ticker" aria-hidden="true"><div className="ticker-track">{[0, 1].map(row)}</div></div>
+}
 
 export function Entry({
   archive, enter, resume, initialScreen = 'title',
@@ -24,7 +46,7 @@ export function Entry({
   resume: () => void
   initialScreen?: 'title' | 'select'
 }) {
-  const [titleScene] = useState<ShanghaiScene>(() => sceneList[Math.floor(Math.random() * sceneList.length)])
+  const titleScene = scenes.bund
   const [screen, setScreen] = useState<'title' | 'select'>(initialScreen)
   const [origin, setOrigin] = useState<OriginId>('coder')
   const [prevScene, setPrevScene] = useState<string>(origins.coder.scene)
@@ -87,6 +109,12 @@ export function Entry({
   const monthlyIncome = Math.round(o.income * salaryMultiplier(o.stats.ability, 0))
   const housing = o.home ? assetById[o.home].name : origin === 'prodigy' ? '随家人居住' : '租住上海'
   const benefits = o.benefit.split(' · ')
+  // 用引擎自己的月结算预估开局第一个月的收支，让玩家选出身时就看得到月净现金流
+  const flow = useMemo(() => {
+    const bill = projectBill(createGame({ origin, avatar: origins[origin].avatars.m, name: '', age: startingAge(origin, age) }, 1))
+    const income = sum(bill.income), spend = sum(bill.expenses), net = bill.net
+    return { income, spend, net, runway: net < 0 ? Math.floor(origins[origin].cash / -net) : null }
+  }, [origin, age])
 
   return (
     <main className={'entry ' + (screen === 'title' ? 'entry-title' : 'entry-select')}>
@@ -94,28 +122,30 @@ export function Entry({
         <>
           <img className="title-city" src={titleScene.src} alt={titleScene.landmark + '像素夜景'} />
           <div className="title-shade" aria-hidden="true" />
+          <div className="title-rain" aria-hidden="true" />
           <div className="title-mast"><PixelIcon name="skyline" /><span>{titleScene.landmark}</span></div>
           <section className="title-hero">
             <h1>上海滩股神</h1>
             <div className="title-actions">
               {archive.game && (
-                <button type="button" className="px-raised entry-cta" data-action="resume" onClick={resume}>
-                  {archive.game.ended ? '查阅终刊' : '继续'} · {shortStamp(archive.game.week)}
+                <button type="button" className="entry-cta" title={'继续 · ' + shortStamp(archive.game.week)} data-action="resume" onClick={resume}>
+                  {archive.game.ended ? '查阅终刊' : '继续'}
                 </button>
               )}
               <button
                 type="button"
-                className={'px-raised' + (hasSave ? '' : ' entry-cta')}
+                className={hasSave ? undefined : 'entry-cta'}
                 data-action="new"
                 onClick={() => setScreen('select')}
               >
                 新开一局
               </button>
-              <button type="button" className="px-raised" data-action="history" onClick={() => setPanel('history')}>
+              <button type="button" data-action="history" onClick={() => setPanel('history')}>
                 历史战绩
               </button>
             </div>
           </section>
+          <TitleTicker />
         </>
       ) : (
         <form className="select-form" noValidate onSubmit={submit}>
@@ -216,6 +246,17 @@ export function Entry({
             </div>
 
             <div className="origin-detail px-inset">
+              <div className="origin-brief">
+                <p className="origin-story">{o.story}</p>
+                <div className="origin-net" aria-label="开局每月净现金流">
+                  <small>每月净现金流</small>
+                  <b className={tone(flow.net)}>{flow.net >= 0 ? '+' : '−'}{yuan(Math.abs(flow.net))}</b>
+                  <small className="origin-net-note">
+                    收入 {yuan(flow.income)} − 支出 {yuan(flow.spend)}
+                    {flow.runway !== null && ` · 不交易约撑 ${flow.runway} 个月`}
+                  </small>
+                </div>
+              </div>
               <div className="entry-stats">
                 {statKeys.map(k => {
                   const n = o.stats[k]

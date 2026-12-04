@@ -85,7 +85,7 @@ export function BottomLordDock({
   const insufficient = hoverCost > g.energy
 
   return (
-    <footer className="dock px-frame">
+    <footer className="dock">
       {/* 左：工牌（我是谁 22%） */}
       <button
         type="button"

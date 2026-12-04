@@ -1,31 +1,35 @@
-.sheet {width:min(81rem,95vw);max-height:94dvh;border:1px solid var(--brass);box-shadow:3px 3px var(--bg-0)}
+.sheet {width:min(81rem,calc(95 * var(--vw)));max-height:calc(94 * var(--vh));border:1px solid var(--brass);box-shadow:3px 3px var(--bg-0)}
 .sheet-head {background:var(--bg-2);flex-shrink:0}.sheet-head h2 {border-left:3px solid var(--gold);padding-left:9px;letter-spacing:.08em}
-.sheet-body {min-height:0;padding:clamp(10px,1.6vw,24px)}.sheet-body>button.confirm {display:block;margin:10px 0 0 auto}
+.sheet-body {min-height:0;padding:clamp(10px,calc(1.6 * var(--vw)),24px)}.sheet-body>button.confirm {display:block;margin:10px 0 0 auto}
 .radar {display:block;width:100%;height:100%;min-height:0;max-height:280px}.radar-grid {fill:none;stroke:#52604b;stroke-width:1}
 .radar-value {fill:#bb94465c;stroke:#e2b564;stroke-width:2}.radar text {font:12px var(--mono);fill:#decba0}
 .origin-preview {display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1fr);align-items:center;background:#121e17;border:1px solid var(--line);border-left:3px solid var(--brass);padding:4px 6px;gap:5px}
-.origin-preview .radar {height:clamp(94px,16vh,160px)}.origin-preview strong,.origin-preview>div>span {display:block}.origin-preview strong {font:2rem var(--mono);color:var(--gold)}.origin-preview>div>span,.friends {font-size:1rem}.friends {gap:8px;margin-top:7px}.friends img {width:25px;aspect-ratio:1;border:1px solid var(--brass)}
+.origin-preview .radar {height:clamp(94px,calc(16 * var(--vh)),160px)}.origin-preview strong,.origin-preview>div>span {display:block}.origin-preview strong {font:2rem var(--mono);color:var(--gold)}.origin-preview>div>span,.friends {font-size:1rem}.friends {gap:8px;margin-top:7px}.friends img {width:25px;aspect-ratio:1;border:1px solid var(--brass)}
 .holdings-list {display:grid;gap:6px}.holdings-list article {display:flex;align-items:center;justify-content:space-between;gap:5px;background:var(--card);border:1px solid var(--line);padding:4px 7px}.holdings-list span {flex:1}
 .edition {color:var(--ink);background:#101c15;border-color:var(--brass)}.edition h1,.edition-lead h2 {color:var(--gold)}.edition small,.edition dt {color:var(--muted)}
 .edition h1,.edition-date,.edition dl>div {border-color:var(--brass)}.edition dd {color:#eedaba}
 .face {display:block;overflow:hidden;flex:none;background:#0f1814;border:1px solid var(--brass)}
 .face img,.portraits img {width:100%;height:100%;max-width:none;border:0;object-fit:cover;object-position:50% 8%;transform:scale(1.85);transform-origin:50% 12%;image-rendering:pixelated}
 .origin-preview {grid-template-columns:minmax(0,.55fr) minmax(0,.95fr) minmax(0,1.15fr)}
-.entry-figure {height:clamp(180px,27vh,210px);width:100%}
+.entry-figure {height:clamp(180px,calc(27 * var(--vh)),210px);width:100%}
 .rule-link {margin-top:4px;font-size:12px;color:var(--gold)}
 .friends .face {width:25px;height:25px}
 .edition-lead .face {width:76px;height:76px}
 .friends .face img,.edition-lead .face img {width:100%;height:100%;border:0}
 .friends,.friends span {display:flex;align-items:center;gap:5px}
 .entry-figure {object-fit:cover;object-position:center}
-.sheet:has(.decision) {width:min(690px,92vw)}
+.sheet:has(.decision) {width:min(690px,calc(92 * var(--vw)))}
 .card-detail {display:flex;align-items:center;gap:18px;padding:8px}
 .card-detail>.card-face {width:96px;flex:none}
 .replacement {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .replacement button {display:grid;justify-items:center;gap:5px}
 .replacement .card-face {width:80px}
+.holdings-empty { display: grid; justify-items: center; gap: 8px; padding: 22px 12px 10px; color: var(--ink-2); text-align: center; }
+.holdings-empty .pixel-icon { width: 36px; height: 36px; color: var(--ink-3); }
+.holdings-empty b { font: 24px/1 var(--px); color: var(--ink); }
+.holdings-empty small { font: 14px/1.5 var(--sans); }
 @media(max-height:520px){
-  .entry-figure {height:clamp(92px,29vh,145px)}.origin-preview .radar {height:106px}
+  .entry-figure {height:clamp(92px,calc(29 * var(--vh)),145px)}.origin-preview .radar {height:106px}
   .friends .face {width:20px;height:20px}.edition-lead .face {width:48px;height:48px}
   .card-detail>.card-face,.replacement .card-face {width:54px}
 }

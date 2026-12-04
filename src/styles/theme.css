@@ -17,9 +17,14 @@
   --muted:var(--ink-2); --mono:var(--px);
   background:var(--bg-0); color:var(--ink); font:12px/1.25 var(--px);
   -webkit-font-smoothing:none; font-synthesis:none;
+  /* 1% 逻辑视口；大屏整屏缩放时由 src/ui/scale.ts 改写成 px */
+  --vw:1vw; --vh:1dvh;
+  --heat-u1: #2E1815; --heat-u2: #4E1C16; --heat-u3: #80241B; --heat-u4: #B93023;
+  --heat-d1: #112B1F; --heat-d2: #0F422C; --heat-d3: #0F6240; --heat-d4: #138653;
+  --heat-ink-up: #FFE6DA; --heat-ink-down: #DFFFEE; --energy: #A8B86A;
+  --paper: #E6D9B8; --paper-hi: #F0E6CB; --paper-ink: #2B2418; --paper-ink-2: #5C4E37; --paper-line: #AD9870;
+  --paper-up: #B82920; --paper-down: #127045;
 }
-@media (min-height:600px) { :root {font-size:12px} }
-@media (min-height:960px) and (min-width:1700px) { :root {font-size:24px} }
 * {box-sizing:border-box}
 html,body,#root {margin:0; width:100%; height:100%; overflow:hidden}
 h1,h2,h3,p,dl,dd,fieldset {margin:0}
@@ -39,12 +44,21 @@ img {image-rendering:pixelated}
 .up {color:var(--up)} .down {color:var(--down)} .flat {color:var(--flat)}
 .pixel-icon {width:2rem; height:2rem; vertical-align:middle; flex:none}
 .crt::after {content:""; position:fixed; inset:0; pointer-events:none; z-index:3; background:repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px)}
-.guard,.ending {width:100vw; height:100dvh; display:grid; place-content:center; text-align:center; background:var(--bg-1)}
+.guard,.ending {width:calc(100 * var(--vw)); height:calc(100 * var(--vh)); display:grid; place-content:center; text-align:center; background:var(--bg-1)}
 .guard h1 {font-size:2rem; color:var(--gold)}
 .rotator {margin:0 auto 2rem; width:7rem; height:4rem; border:3px solid var(--brass); box-shadow:4px 4px var(--bg-0); font-size:2rem; color:var(--gold)}
 .save-error,.toast {position:fixed; z-index:5; background:var(--bg-3); border:1px solid var(--line); padding:.6rem 1rem; box-shadow:3px 3px var(--bg-0)}
 .save-error {top:0; right:0}
-.toast {bottom:calc(var(--dock,6rem) + 1rem); left:50%; transform:translateX(-50%); max-width:70vw; pointer-events:none}
+.toast {bottom:calc(var(--dock,6rem) + 1rem); left:50%; transform:translateX(-50%); max-width:calc(70 * var(--vw)); pointer-events:none}
 .orientation {padding:0; border:0; max-width:none; max-height:none; margin:0; background:var(--bg)}
 .orientation::backdrop {background:var(--bg)}
 .sheet-body p,.card-detail p,.reward-grid button>span,.replacement button>span:not(.card-face) {font-family:var(--sans)}
+
+:root {
+  --stat-background: #D4AE62;
+  --stat-ability: #79A5B9;
+  --stat-wealth: #E39B4B;
+  --stat-charm: #E8C39E;
+  --stat-vitality: #A8B86A;
+  --intel-copper: #B87D4B;
+}

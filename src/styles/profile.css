@@ -1,0 +1,219 @@
+/* ── §6.2 颜色分区：五维属性专属色 ── */
+.stat-tag-background { color: var(--stat-background); }
+.stat-tag-ability { color: var(--stat-ability); }
+.stat-tag-wealth { color: var(--stat-wealth); }
+.stat-tag-charm { color: var(--stat-charm); }
+.stat-tag-vitality { color: var(--stat-vitality); }
+
+/* ── §6.3 人物面板：深色档案桌面 + 铜牌 + 五维门槛条 + 名录 ── */
+.panel-shade.profile .panel-shell,
+.panel-shade.profile .panel-body.profile-body {
+  background: var(--bg-1);
+  border-color: var(--gold-lo);
+}
+.panel-shade.profile .identity-card,
+.panel-shade.profile .profile-stats,
+.panel-shade.profile .dossier,
+.panel-shade.profile .directory-grid-panel {
+  background: none;
+  border-color: var(--line);
+}
+.copper-plaque {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 12px;
+  background: linear-gradient(180deg, #9A663B, #6E4524);
+  border: 1px solid #DFB17B;
+  color: #FFF3DC;
+  font: 12px/1.2 var(--px);
+  box-shadow: 2px 2px 0 #000;
+}
+.stat-block {
+  padding: 8px 10px;
+  background: var(--bg-2);
+  margin-bottom: 8px;
+}
+.stat-line {
+  display: grid;
+  grid-template-columns: 92px 1fr minmax(150px, auto) 32px;
+  align-items: center;
+  gap: 10px;
+}
+.stat-label {
+  font: 12px/1.2 var(--px);
+  font-weight: 700;
+}
+.stat-bar-track {
+  position: relative;
+  height: 14px;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+}
+.stat-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--stat-color);
+}
+.stat-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 245, 220, 0.28);
+}
+.stat-tick.is-reached {
+  background: rgba(255, 245, 220, 0.78);
+}
+.stat-tier-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+.stat-tier-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.stat-tier-list li.is-done {
+  color: var(--gold);
+}
+.stat-tier-list li b {
+  min-width: 30px;
+  color: var(--stat-color);
+  font-family: var(--px);
+}
+
+.directory-wrap {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  gap: 8px;
+  padding: 8px;
+  overflow: hidden;
+}
+.directory-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg-2);
+  flex: none;
+}
+.directory-reward {
+  color: var(--gold);
+}
+.directory-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+  overflow: hidden;
+}
+.directory-body > .panel-list {
+  flex: 0 0 36%;
+  max-width: 340px;
+  min-width: 240px;
+}
+.directory-body > .panel-detail {
+  flex: 1;
+  min-width: 0;
+}
+.directory-grid-panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+.ach-skin-note {
+  margin-bottom: 10px;
+  color: var(--gold);
+}
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.ach-card {
+  padding: 10px;
+  background: var(--bg-2);
+  opacity: .68;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ach-card.is-done {
+  opacity: 1;
+  background: var(--bg-3);
+  border-left: 3px solid var(--gold);
+}
+@media (max-height: 520px) {
+  .stat-line {
+    grid-template-columns: 76px 1fr minmax(110px, auto) 28px;
+    gap: 6px;
+  }
+}
+
+.career-next-note {
+  margin-top: 6px;
+  line-height: 1.4;
+  color: #c8bfa6;
+  text-align: center;
+  padding: 0 6px;
+}
+
+.gear-art-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.gear-art-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(14, 21, 17, 0.85);
+  border: 1px solid rgba(184, 125, 75, 0.32);
+}
+.gear-art-card[data-owned='false'] { opacity: 0.65; }
+.gear-art-card[data-owned='true'] { border-color: var(--gold, #d4ae62); }
+.gear-thumb {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0d1410;
+}
+.gear-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: auto;
+}
+.gear-thumb .pixel-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--gold, #d4ae62);
+}
+.gear-art-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gear-art-copy b { font-size: 12px; color: var(--ink, #f2ebd9); font-weight: 400; }
+.gear-art-copy small { font-size: 12px; color: var(--ink-2, #a8b4a6); font-weight: 400; }

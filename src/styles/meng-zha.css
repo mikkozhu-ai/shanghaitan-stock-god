@@ -1,0 +1,163 @@
+/* ── 4. 牌局（梦幻扎金花 · 7 人 · 紧凑牌桌中心）── */
+.mz-stage {
+  background: radial-gradient(circle at 50% 45%, #1d3629 0%, #102018 70%, #0a140f 100%);
+}
+.mz-table-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.mz-guests-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.mz-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px;
+  text-align: left;
+  background: rgba(15, 25, 20, 0.92);
+}
+.mz-seat.is-picked {
+  border-color: var(--gold, #e5c375);
+  box-shadow: 0 0 0 2px rgba(212, 174, 98, 0.38);
+  background: rgba(34, 46, 36, 0.96);
+}
+.mz-seat.is-win { border-color: #e06a5c; }
+.mz-seat.is-lose { border-color: #5ea37c; }
+.mz-seat-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mz-seat-face {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #0d1511;
+}
+.mz-seat-face img { width: 100%; height: 100%; display: block; }
+.mz-seat-face.is-sil img { filter: brightness(0.18) contrast(1.4); }
+.mz-seat-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.mz-seat-meta strong { font-size: 12px; color: var(--ink, #ece6d5); font-weight: 400; }
+.mz-seat-meta small { font-size: 12px; color: var(--ink-dim, #9aa69a); font-weight: 400; }
+.mz-bet-pill {
+  padding: 2px 6px;
+  font-size: 12px;
+  background: rgba(212, 174, 98, 0.16);
+  border: 1px solid rgba(212, 174, 98, 0.5);
+  color: var(--gold, #e5c375);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.mz-seat-cards {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mz-duel-stamp {
+  margin-left: auto;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 400;
+  border: 1px solid currentColor;
+}
+.mz-card {
+  width: 36px;
+  height: 48px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f5eedb;
+  color: #1a211d;
+  border: 2px solid #2e2518;
+  font-weight: 700;
+  line-height: 1.05;
+  padding: 0;
+}
+.mz-card.is-red { color: #c43731; }
+.mz-card.is-back {
+  background: repeating-linear-gradient(45deg, #21372b, #21372b 4px, #192b21 4px, #192b21 8px);
+  color: #b59454;
+  border-color: #7d673b;
+}
+.mz-card b { font-size: 12px; font-weight: 400; }
+.mz-card i { font-style: normal; font-size: 12px; font-weight: 400; }
+
+.mz-banker-dock {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+  background: rgba(10, 17, 14, 0.94);
+  border: 1px solid rgba(212, 174, 98, 0.35);
+}
+.mz-banker-hand { display: flex; flex-direction: column; gap: 6px; }
+.mz-banker-label { display: flex; align-items: baseline; gap: 8px; }
+.mz-banker-label strong { font-size: 12px; color: var(--gold, #e5c375); font-weight: 400; }
+.mz-banker-label small { font-size: 12px; color: #9fc2a2; font-weight: 400; }
+.mz-hand-row { display: flex; gap: 8px; }
+.mz-hand-row .mz-card { width: 48px; height: 64px; }
+.mz-hand-row .mz-card b { font-size: 24px; }
+.mz-hand-row .mz-card i { font-size: 24px; }
+
+.mz-decision-area { display: flex; flex-direction: column; gap: 8px; }
+.mz-step-tip {
+  margin: 0;
+  font-size: 12px;
+  color: var(--gold, #e5c375);
+  font-weight: 400;
+}
+.mz-open-tiers {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+.mz-open-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 3px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.mz-open-btn b { font-size: 12px; color: #f6ebd0; font-weight: 400; }
+.mz-open-quality { font-size: 12px; color: var(--gold, #e5c375); white-space: nowrap; font-weight: 400; }
+.mz-open-btn small { font-size: 12px; color: var(--ink-dim, #a7b3a4); font-weight: 400; }
+.mz-open-btn[aria-pressed='true'] {
+  border-color: var(--gold, #e5c375);
+  background: rgba(212, 174, 98, 0.24);
+  box-shadow: 0 0 0 1px rgba(229, 195, 117, 0.45);
+}
+.mz-confirm-open { width: 100%; padding: 8px 14px; font-weight: 400; font-size: 12px; }
+.mz-settled-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mz-settled-bar p { margin: 0; font-size: 12px; color: var(--gold, #e5c375); font-weight: 400; }
+@media (max-height: 460px) {
+
+  .mz-seat { padding: 5px 7px; gap: 4px; }
+  .mz-seat-face { width: 28px; height: 28px; }
+  .mz-card { width: 30px; height: 40px; }
+  .mz-hand-row .mz-card { width: 38px; height: 50px; }
+  .mz-banker-dock { padding: 6px 8px; gap: 8px; }
+  .mz-open-btn { padding: 4px 2px; }
+}

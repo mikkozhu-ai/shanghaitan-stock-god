@@ -193,6 +193,8 @@ export function ActionPanel({
   }
 
   const scene = places.find(p => p.name === npc?.district)?.scene ?? places[0].scene
+  // CSS 变量里的相对 url() 会按样式表所在目录解析（打包后是 /assets/），所以这里先换成绝对地址
+  const sceneUrl = typeof document === 'undefined' ? scene : new URL(scene, document.baseURI).href
   const xpGain = Math.round(10 * trainingMultiplier(g))
   const pickList = pickingTopic === 2 ? heldInBeat : pickingTopic === 0 ? beat : []
   const feedbackLine = deliveredMeeting && npc
@@ -251,7 +253,7 @@ export function ActionPanel({
       </nav>
 
       {npc ? (
-        <article className="panel-detail meeting-v2" style={{ '--meeting-scene': `url("${scene}")` } as CSSProperties}>
+        <article className="panel-detail meeting-v2" style={{ '--meeting-scene': `url("${sceneUrl}")` } as CSSProperties}>
           <div className="meeting-hero">
             <div className="meeting-portrait px-inset">
               <img src={npc.portrait} alt={npc.name} />

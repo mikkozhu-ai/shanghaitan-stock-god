@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { tiers } from '../content/cards'
 import { hostessById } from '../content/hostesses'
 import { itemById, maxCards, type Game } from '../sim/model'
+import { uiScale } from './scale'
 import { CardBack, CardFace } from './Visuals'
 import type { Send } from './Workspace'
 
@@ -29,11 +30,15 @@ export function RewardReveal({ g, send, reduced }: { g: Game; send: Send; reduce
   function pick(index: number, button: HTMLButtonElement) {
     if (locked.current || stage !== 'ready') return
     locked.current = true
-    const source = button.querySelector('.card-face')!.getBoundingClientRect()
-    const centerX = (innerWidth - source.width) / 2
-    const centerY = (innerHeight - source.height) / 2
+    // 整屏缩放时视觉坐标要换算回本地 CSS 像素
+    const scale = uiScale()
+    const local = (r: DOMRect) => ({ left: r.left / scale, top: r.top / scale, width: r.width / scale, height: r.height / scale })
+    const source = local(button.querySelector('.card-face')!.getBoundingClientRect())
+    const centerX = (innerWidth / scale - source.width) / 2
+    const centerY = (innerHeight / scale - source.height) / 2
     const full = g.inventory.length >= maxCards(g)
-    const slot = document.querySelector('[data-slot="' + g.inventory.length + '"]')?.getBoundingClientRect()
+    const slotRect = document.querySelector('[data-slot="' + g.inventory.length + '"]')?.getBoundingClientRect()
+    const slot = slotRect && local(slotRect)
     const tier = itemById[offer.offers[index]].tier
     const style = {
       left: source.left,

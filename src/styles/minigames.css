@@ -1,0 +1,161 @@
+/* ── 1. 逛逛右栏顶部：“今晚去哪玩” ── */
+.tonight-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: rgba(12, 20, 16, 0.85);
+  border: 2px solid var(--gold-dim, #7e6739);
+  margin-bottom: 8px;
+}
+.tonight-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tonight-head h4 {
+  margin: 0;
+  font-size: 12px;
+  color: var(--gold, #d4ae62);
+  letter-spacing: 0.06em;
+}
+.tonight-head small {
+  font-size: 12px;
+  color: var(--ink-dim, #9ca69a);
+}
+.tonight-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tonight-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  background: linear-gradient(135deg, rgba(30, 42, 34, 0.96), rgba(16, 24, 19, 0.96));
+  border-color: rgba(212, 174, 98, 0.55);
+}
+.tonight-card:hover:not(:disabled) {
+  border-color: var(--gold, #d4ae62);
+  background: linear-gradient(135deg, rgba(42, 56, 44, 0.98), rgba(20, 30, 24, 0.98));
+}
+.tonight-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tonight-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: rgba(10, 16, 13, 0.8);
+  border: 1px solid rgba(212, 174, 98, 0.4);
+  color: var(--gold, #d4ae62);
+}
+.tonight-icon .pixel-icon { width: 22px; height: 22px; }
+.tonight-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tonight-copy strong { color: var(--ink, #e8e2d0); font: 24px/1 var(--px); }
+.tonight-copy span { font-size: 12px; color: var(--gold, #d4ae62); }
+.tonight-copy small { font-size: 12px; color: var(--ink-dim, #9ca69a); }
+
+/* ── 2. 小游戏通用全屏仪式模态 ── */
+.mg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 10, 8, 0.86);
+  padding: 12px;
+}
+.mg-stage {
+  position: relative;
+  width: min(860px, calc(94 * var(--vw)));
+  height: min(520px, calc(88 * var(--vh)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #101914;
+  background-size: cover;
+  background-position: center;
+  padding: 10px 12px;
+  gap: 8px;
+}
+.mg-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 15, 12, 0.72) 0%, rgba(12, 18, 15, 0.56) 50%, rgba(10, 15, 12, 0.82) 100%);
+  pointer-events: none;
+}
+.mg-stage > *:not(.mg-scrim) {
+  position: relative;
+  z-index: 1;
+}
+.mg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(212, 174, 98, 0.28);
+}
+.mg-head h2 {
+  margin: 0;
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold, #d4ae62);
+}
+.mg-head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-dim, #a9b2a5);
+}
+.mg-forfeit {
+  font-size: 12px;
+  padding: 5px 10px;
+  color: #e6a89a;
+}
+.mg-pity-note {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--gold, #d4ae62);
+}
+
+/* 档次配色标签 */
+.tier-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 400;
+  border-radius: 0;
+  color: #101512;
+}
+.tier-bg-normal { background: #a7b0a5; }
+.tier-bg-blue { background: #6aa7c9; }
+.tier-bg-purple { background: #a887d4; }
+.tier-bg-gold { background: #e1b860; }
+.tier-bg-red { background: #e06154; color: #fff8eb; }
+@media (max-height: 460px) {
+  .tonight-strip { padding: 5px 8px; gap: 4px; margin-bottom: 5px; }
+  .tonight-card { padding: 6px 8px; gap: 6px; }
+  .tonight-icon { width: 28px; height: 28px; }
+
+  .mg-stage { height: calc(96 * var(--vh)); padding: 8px 10px; gap: 6px; }
+}
+@media (max-height: 520px) {
+  .tonight-copy strong { font-size: 12px; }
+}

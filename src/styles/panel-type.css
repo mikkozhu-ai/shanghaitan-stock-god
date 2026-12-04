@@ -1,0 +1,97 @@
+/* ── §6.1 句子使用正文体，短标签和数值使用点阵字 ── */
+.panel-body p,
+.dialogue-box p,
+.intel-card-quote,
+.intel-detail-quote,
+.mail-body-text,
+.weekend-special-bar span,
+.commission-card p,
+.venue-keyline,
+.stat-next,
+.dossier p {
+  font-family: var(--sans);
+}
+.panel-body p,
+.dialogue-box p,
+.intel-card-quote,
+.intel-detail-quote,
+.mail-body-text,
+.dossier p {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.panel-body small,
+.panel-body dt,
+.intel-detail-meta,
+.directory-reward,
+.stat-next,
+.venue-keyline,
+.commission-top small,
+.ach-card small {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.residents-head small {
+  line-height: 1.35;
+}
+.venue-name,
+.ach-card strong,
+.commission-top b {
+  font-size: 24px;
+  line-height: 1.25;
+}
+.panel-head h2 {
+  font: 24px/1 var(--px);
+}
+.panel-body h4 {
+  font: 12px/1.25 var(--px);
+  font-weight: 700;
+}
+
+/* ── §6.4 空状态 48px 像素插图 ── */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 16px;
+  text-align: center;
+}
+.empty-art {
+  width: 48px;
+  height: 48px;
+  color: var(--intel-copper);
+  opacity: .9;
+}
+
+/* ── 面板头部关闭键固定右上角 & 面板 toast 移至右下角不再压住标题 ── */
+.panel-head .panel-close {
+  margin-left: auto;
+}
+.panel-shell .panel-toast {
+  top: auto;
+  bottom: 10px;
+  left: auto;
+  right: 14px;
+  transform: none;
+  z-index: 20;
+  font: 14px/1.3 var(--sans);
+  padding: 6px 12px;
+}
+@media (max-height: 520px) {
+  .panel-body p,
+  .dialogue-box p,
+  .intel-card-quote,
+  .intel-detail-quote,
+  .mail-body-text,
+  .dossier p {
+    font-size: 14px;
+  }
+  .panel-body small,
+  .panel-body dt,
+  .stat-next,
+  .venue-keyline {
+    font-size: 12px;
+  }
+}

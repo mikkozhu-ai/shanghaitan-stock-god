@@ -31,7 +31,7 @@ describe('暗金热力矩阵工作区',()=>{
     expect(html.match(/class="quote px-raised"/g)).toHaveLength(list.length)
     expect(html.includes('quotes four')).toBe(category==='comm')
     for(const a of list){expect(html).toContain(a.name); expect(html).toContain(((g.quotes[a.id].price/g.quotes[a.id].open-1)*100).toFixed(2)+'%')}
-    expect(html).toContain('--c:color-mix(in srgb, var(--');clean(html)
+    expect(html.match(/data-heat="(0|[ud][1-4])"/g)).toHaveLength(list.length);clean(html)
   })
   it.each(['cn3','gl5','fi12','al1','al5'])('%s 分时台展示对应的交易指令与昨收基线',id=>{
     const a=assets.find(a=>a.id===id)!, html=render(<LeftTradingDesk g={game()} a={a} send={noop}/>)
@@ -74,6 +74,8 @@ describe('暗金热力矩阵工作区',()=>{
       music={false} sound={noop} trackTitle="大上海" nextTrack={noop}/>)
     for(const html of [title,top,render(<Ending g={g} home={noop}/>)])expect(html).toContain('<h1>上海滩股神</h1>')
     for(const s of ['继续 · ','新开一局','历史战绩'])expect(title).toContain(s)
+    expect(title).toContain('src="' + scenes.bund.src + '"')
+    expect(title).toContain(scenes.bund.landmark)
     expect(title).not.toContain('切换上海地标')
     for(const s of ['开局出身','入场开盘','avatar_coder_m.png','scene_qiantan_night.png','22–45','npc_n03','npc_n04','<meter'])expect(select).toContain(s)
     expect(select).not.toContain('五维雷达')
@@ -184,7 +186,7 @@ it.skipIf(!browserPath)('实机切换面板、定位未读、显示消费反馈�
     }
     const snapEntry=async(name:string,width:number)=>{
       if(!process.env.SHGS_UI_REVIEW)return
-      await page.evaluate('document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))).then(()=>Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{}))))')
+      await page.evaluate('document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))).then(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))))')
       const shot=await page.command('Page.captureScreenshot',{format:'png'}) as {data:string}
       await writeFile('docs/ui-review/t023-'+name+'-'+width+'.png',Buffer.from(shot.data,'base64'))
     }
