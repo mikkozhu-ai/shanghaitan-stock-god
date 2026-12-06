@@ -10,20 +10,18 @@ export interface HostessTierConfig {
   rounds: 1 | 2 | 3 | 4 | 5
   minRewardTier: 1 | 2 | 3
   offerCount: 2 | 3
-  xp: { charm: number }
+  xp: { charm: number; background?: number }
   aiLabel: string
   bluffRange: [number, number]
   cautionRange: [number, number]
 }
 
-export const hostOriginKtvDiscount = .2
-
 export const HOSTESS_TIERS: readonly HostessTierConfig[] = [
   { tier: 'normal', label: '普卡', basePrice: 500, rounds: 1, minRewardTier: 1, offerCount: 2, xp: { charm: 4 }, aiLabel: '共 1 把 · 赢 1 把拿精良道具', bluffRange: [0.42, 0.58], cautionRange: [0.22, 0.38] },
   { tier: 'blue', label: '蓝卡', basePrice: 1000, rounds: 2, minRewardTier: 1, offerCount: 2, xp: { charm: 6 }, aiLabel: '共 2 把 · 最高赢 2 把拿优质道具', bluffRange: [0.30, 0.44], cautionRange: [0.38, 0.52] },
-  { tier: 'purple', label: '紫卡', basePrice: 2000, rounds: 3, minRewardTier: 1, offerCount: 2, xp: { charm: 8 }, aiLabel: '共 3 把 · 最高赢 3 把拿稀有道具', bluffRange: [0.22, 0.34], cautionRange: [0.52, 0.64] },
-  { tier: 'gold', label: '金卡', basePrice: 4000, rounds: 4, minRewardTier: 1, offerCount: 3, xp: { charm: 10 }, aiLabel: '共 4 把 · 最高赢 4 把拿史诗道具 · 3选1', bluffRange: [0.16, 0.28], cautionRange: [0.62, 0.72] },
-  { tier: 'red', label: '红卡', basePrice: 10000, rounds: 5, minRewardTier: 1, offerCount: 3, xp: { charm: 12 }, aiLabel: '共 5 把 · 全胜 5 把拿顶级道具 · 3选1', bluffRange: [0.10, 0.20], cautionRange: [0.70, 0.80] },
+  { tier: 'purple', label: '紫卡', basePrice: 2000, rounds: 3, minRewardTier: 1, offerCount: 2, xp: { charm: 8, background: 4 }, aiLabel: '共 3 把 · 最高赢 3 把拿稀有道具', bluffRange: [0.22, 0.34], cautionRange: [0.52, 0.64] },
+  { tier: 'gold', label: '金卡', basePrice: 4000, rounds: 4, minRewardTier: 1, offerCount: 3, xp: { charm: 10, background: 6 }, aiLabel: '共 4 把 · 最高赢 4 把拿史诗道具 · 3选1', bluffRange: [0.16, 0.28], cautionRange: [0.62, 0.72] },
+  { tier: 'red', label: '红卡', basePrice: 10000, rounds: 5, minRewardTier: 1, offerCount: 3, xp: { charm: 12, background: 8 }, aiLabel: '共 5 把 · 全胜 5 把拿顶级道具 · 3选1', bluffRange: [0.10, 0.20], cautionRange: [0.70, 0.80] },
 ] as const
 
 export const hostessTierById = Object.fromEntries(

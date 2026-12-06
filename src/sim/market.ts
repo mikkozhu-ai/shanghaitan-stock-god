@@ -1,12 +1,3 @@
-import { lifeTerms, updateLife } from './lifeLine'
-import { outingRules } from '../content/outing'
-import { expireDinners } from './introductions'
-import { passiveValues } from '../content/social'
-import { recoverFavor } from './relationships'
-import { hardshipWeek } from './hardship'
-import { passiveAmount, passiveStrength } from './model'
-import { checkCircle, refreshDerivedStats } from './derivedStats'
-import { startGrowthWeek } from './training'
 import { beatOf } from '../content/beats'
 import { intelTuning } from '../content/intelTuning'
 import { netWorthMilestones } from '../content/tradeTitles'
@@ -16,7 +7,7 @@ import { dailyEnergyGain, hasStatUnlock, weekendEnergyGain } from './statUnlocks
 import { checkAchievements, grantAchievement, maybeIssueCommission, progressCommissions } from './bonds'
 import { assets } from '../content/assets'
 import { origins } from '../content/origins'
-import { npcById, type PassiveEffect } from '../content/roster'
+import { npcById } from '../content/roster'
 import { regimes } from '../content/macro'
 import { hasPassive, TICKS, clock, assetById, report, weeklyMinigameCap, type Game } from './model'
 import { ensureMacroForWeek, periodAt, stamp, TOTAL_MONTHS, dateAt } from './macro'
@@ -98,19 +89,9 @@ function deliverEvents(g: Game, time: number) {
   }
 }
 
-function passiveRoll(g: Game, passive: PassiveEffect) {
-  const chance = passiveAmount(g, passive)
-  if (!chance) return false
-  const rng = sequence(g.rng)
-  const result = rng.next() < chance
-  g.rng = rng.state
-  return result
-}
-
 export function prepareWeek(g: Game) {
   ensureMacroForWeek(g.script, g.seed, g.week + 16)
   const events = activeEvents(g.seed, g.week, g.factorStartWeek)
-  updateLife(g)
   settleInvestments(g)
   g.effects = g.effects.filter(e => e.until > clock(g))
   for (const a of assets) {
@@ -129,7 +110,7 @@ export function prepareWeek(g: Game) {
   if (!g.quotes[focus.id].insight) g.quotes[focus.id].insight = '出身关注'
   const auction = upcoming.find(e => e.title.includes('拍卖'))
   const painting = auction && assets.find(a => a.sector === '高端画作' && applies(auction, a))
-  if (g.script.some(p => p.start * 4 === g.week + 2) && passiveRoll(g, 'macroWatch')) {
+  if (hasPassive(g, 'macroWatch') && g.script.some(p => p.start * 4 === g.week + 2)) {
     sendMail(g, { category: 'npc', npcId: 'g02', title: '两周后宏观切换', body: regimes[periodAt(g.script, g.week + 2).regime].name })
   }
   // P0-2：题材炒作启动前一周发送带“题材”字样的传闻或市场风向
@@ -165,13 +146,13 @@ export function prepareWeek(g: Game) {
     })
   }
   const forecasts: [string, boolean, string?][] = [
-    ['n03', g.week % 4 === 0 && rng.next() < passiveValues.fabWatch], ['b05', g.week % 12 === 0],
+    ['n03', g.week % 4 === 0 && rng.next() < .35], ['b05', g.week % 12 === 0],
     ['b07', g.week % 12 === 10], ['p01', g.week % 12 === 10], ['n10', g.week % 12 === 0],
     ['b04', Math.abs(g.quotes.cm2.steps[0]) > .028 / Math.sqrt(TICKS)], ['n11', !!painting, painting?.id],
   ]
   for (const [npc, due, target] of forecasts) {
     const id = target ?? npcById[npc].companyAssetId
-    if (id && due && g.crew.includes(npc) && rng.next() < passiveStrength(g, npcById[npc].passiveEffect as PassiveEffect)) deliverPassiveRumor(g, npc, id)
+    if (id && g.contacts[npc] && due) deliverPassiveRumor(g, npc, id)
   }
 }
 
@@ -180,12 +161,20 @@ function advanceWeek(g: Game) {
   if (!g.endless && g.week >= totalWeeks - 1) {
     g.ended = true; g.news.push({ week: g.week, text: stamp(g.week) + ' 全市场收盘' }); return
   }
-  g.week++; recoverFavor(g); hardshipWeek(g); startGrowthWeek(g); g.tick = 0; g.outing.attended = {}
+  g.week++; g.tick = 0; g.rested = false
   g.ktvLeft = weeklyMinigameCap(g)
   g.tableLeft = weeklyMinigameCap(g)
   ensureMacroForWeek(g.script, g.seed, g.week + 16)
   if (dateAt(g.week).month === 1 && g.week % 4 === 0) {
     g.person.age++
+    if (g.person.origin === 'prodigy' && g.person.age === 22) {
+      sendMail(g, {
+        category: 'npc',
+        title: '大学毕业 · 开启正式职业收入',
+        body: '你顺利拿到名校学位并入职上海科技企业，即日起每月获得稳定薪资与独立生活开支。',
+      })
+      report(g, '22岁大学毕业！即日起获得正式薪资收入')
+    }
   }
   resetOpen(g)
   prepareWeek(g)
@@ -219,9 +208,8 @@ export function confirmStatement(g: Game) {
   const totalWeeks = (g.totalMonths || TOTAL_MONTHS) * 4
   if (dateAt(g.week).month === 12 && (g.endless || g.week + 1 < totalWeeks)) updateAnnualDividends(g)
   archiveStatement(g)
-  g.energy = Math.min(maxEnergy(g), g.energy + weekendEnergyGain(g) + Number(passiveRoll(g, 'restBonus')))
+  g.energy = Math.min(maxEnergy(g), g.energy + weekendEnergyGain(g))
   advanceWeek(g)
-  refreshDerivedStats(g)
 }
 function resetOpen(g: Game) {
   g.closed = false
@@ -229,8 +217,7 @@ function resetOpen(g: Game) {
   g.phase = 'trading'
   // T026 §3：每个交易日开盘自动回复精力（基础 +2，体力 50 为 +3）
   if (g.session === 'day') {
-    g.energy = Math.min(maxEnergy(g), g.energy + Math.max(0, dailyEnergyGain(g) + lifeTerms(g).recovery + Number(g.tick === 0 && passiveRoll(g, 'coffeeBreak')) - (g.outing.sleepless ? outingRules.dawnPenalty : 0)))
-    g.outing.sleepless = false
+    g.energy = Math.min(maxEnergy(g), g.energy + dailyEnergyGain(g))
   }
   for (const a of assets) {
     if (g.session === 'night' ? a.category === 'global' : isMarketOpen(a.category, 'day')) {
@@ -239,10 +226,9 @@ function resetOpen(g: Game) {
     }
   }
 }
-const blocked = (g: Game) => Boolean(g.pendingLifeEvent || g.pendingStatement || g.ended || g.activeMinigame || g.pendingOffer || g.pendingCard || g.pendingCityEvent)
+const blocked = (g: Game) => Boolean(g.pendingStatement || g.ended || g.activeMinigame || g.pendingOffer || g.pendingCard || g.pendingCityEvent)
 export function openNextSession(g: Game) {
   if (!g.closed || blocked(g)) return
-  expireDinners(g)
   if (g.phase === 'weekend') {
     grantAchievement(g, 'ach_weekend')
     return advanceWeek(g)
@@ -292,11 +278,7 @@ export function tickMarket(g: Game) {
         const leadDays = Math.max(0, Math.floor((time - (p.openedAt ?? time)) / BARS_PER_DAY))
         g.bannerSeenDay[a.id] = today
         if (q.limitState === 'up' && p.side === 'long') grantAchievement(g, 'ach_limit_up')
-        if (sameDir) {
-          g.predictionHits++
-          refreshDerivedStats(g)
-          grantAchievement(g, 'ach_reveal_hit')
-        }
+        if (sameDir) grantAchievement(g, 'ach_reveal_hit')
         g.revealBanner = {
           id: g.noticeId + 1,
           kind: sameDir ? 'hit' : 'trap',
@@ -324,7 +306,6 @@ export function tickMarket(g: Game) {
   checkMilestones(g)
   if ((g.tick + 1) % BARS_PER_SESSION) { g.tick++; return }
   g.closed = true
-  checkCircle(g)
   if (g.session === 'night') {
     progressCommissions(g, { type: 'tickCheck' })
     checkAchievements(g)
@@ -335,7 +316,7 @@ export function tickMarket(g: Game) {
   } else if (g.tick === TICKS - 1) {
     // T026 §4.1：每周五夜盘收盘进入周末阶段，精力 +4（体力 100 为 +7）
     g.phase = 'weekend'
-    g.energy = Math.min(maxEnergy(g), g.energy + weekendEnergyGain(g) + Number(passiveRoll(g, 'restBonus')))
+    g.energy = Math.min(maxEnergy(g), g.energy + weekendEnergyGain(g))
   } else {
     g.phase = g.session === 'day' ? 'breakToNight' : 'breakToDay'
   }

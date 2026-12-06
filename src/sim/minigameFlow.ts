@@ -1,9 +1,5 @@
-import { finishOuting } from './outingReceipt'
-import { doorReason, noteDeparture, outingSlot } from './outingClock'
-import { venueById } from '../content/places'
-import { recordTable } from './relationships'
 import { cards, tiers, type ItemId, type Tier } from '../content/cards'
-import { hostOriginKtvDiscount, hostessById, hostessesByTier, hostessTierById, type HostessTier } from '../content/hostesses'
+import { hostessById, hostessesByTier, hostessTierById, type HostessTier } from '../content/hostesses'
 import { npcById, roster } from '../content/roster'
 import { tablePersonalityFor } from '../content/tablePersonalities'
 import { createRng } from './minigames/rng'
@@ -16,7 +12,7 @@ import type { Card as PlayingCard } from './minigames/cards'
 import { recycle } from './actions'
 import { checkAchievements, grantAchievement, progressCommissions } from './bonds'
 import { unlock } from './mail'
-import { announce, itemById, hasPassive, passiveAmount, maxCards, report, type ActiveKtvGame, type ActiveTableGame, type Game } from './model'
+import { announce, hasPassive, maxCards, report, type ActiveKtvGame, type ActiveTableGame, type Game } from './model'
 import { sequence } from './rng'
 import { eligible, purchasePrice, train } from './stats'
 import { netWorth } from './trading'
@@ -45,8 +41,8 @@ export function toggleHostessAlt(g: Game, hostessId: string): boolean {
 /** 商K 费用按五档固定基价（500 / 1000 / 2000 / 4000 / 10000），老赵 -20%、KTV 陪侍出身 -20% */
 export function ktvCost(g: Game, tier: HostessTier): number {
   let price = hostessTierById[tier].basePrice
-  if (hasPassive(g, 'swapFee')) price = Math.round(price * (1 - passiveAmount(g, 'swapFee')))
-  if (g.person.origin === 'host') price = Math.round(price * (1 - hostOriginKtvDiscount))
+  if (hasPassive(g, 'swapFee')) price = Math.round(price * 0.8)
+  if (g.person.origin === 'host') price = Math.round(price * 0.8)
   return Math.max(100, price)
 }
 
@@ -63,8 +59,6 @@ export function estimateMengZhaAllWinPct(bankerHand: readonly [PlayingCard, Play
 }
 
 export function startKtvSession(g: Game, tier: HostessTier, hostessId?: string): boolean {
-  const reason = doorReason(g,venueById.ktvClub)
-  if (reason) { announce(g,reason); return false }
   if (g.ended || g.activeMinigame || g.pendingOffer || g.pendingCard) return false
   if (g.cash < 0) { announce(g, '负债期间谢绝高消费娱乐，请先回正现金'); return false }
   if (g.ktvLeft <= 0) { announce(g, '本周商K次数已用完（周一重置）'); return false }
@@ -87,7 +81,6 @@ export function startKtvSession(g: Game, tier: HostessTier, hostessId?: string):
   ]
   g.rng = rng.state
 
-  noteDeparture(g)
   g.energy -= 2
   g.cash -= fee
   g.ledger.poker += fee
@@ -97,8 +90,6 @@ export function startKtvSession(g: Game, tier: HostessTier, hostessId?: string):
 }
 
 export function startTableSession(g: Game): boolean {
-  const reason = doorReason(g,venueById.cardRoom)
-  if (reason) { announce(g,reason); return false }
   if (g.ended || g.activeMinigame || g.pendingOffer || g.pendingCard) return false
   if (g.cash < 0) { announce(g, '负债期间高阶牌局受限，请先回正现金'); return false }
   if (g.tableLeft <= 0) { announce(g, '本周牌局次数已用完（周一重置）'); return false }
@@ -128,7 +119,6 @@ export function startTableSession(g: Game): boolean {
   const seed = Math.floor(rng.next() * 0xffffffff) >>> 0
   g.rng = rng.state
 
-  noteDeparture(g)
   g.energy -= 2
   g.cash -= fee
   g.ledger.poker += fee
@@ -191,7 +181,7 @@ export function replayKtvRounds(
 export function replayMengZhaRound(
   session: ActiveTableGame,
   playerActions: readonly MengZhaAction[],
-): { openedCount: number; allWon: boolean; beatenNpcIds: string[]; winners: string[] } | null {
+): { openedCount: number; allWon: boolean; beatenNpcIds: string[] } | null {
   if (!Array.isArray(playerActions) || playerActions.length === 0) return null
   const dealRng = createRng(session.seed)
   const aiRng = createRng((session.seed ^ 0x5a5a5a5a) >>> 0)
@@ -226,7 +216,7 @@ export function replayMengZhaRound(
   const openedCount = lastRound.opened.length
   const beatenNpcIds = lastRound.opened.filter(d => d.winnerId === PLAYER_SEAT_ID).map(d => d.playerId)
   const allWon = beatenNpcIds.length === openedCount
-  return { openedCount, allWon, beatenNpcIds, winners: lastRound.opened.filter(d => d.winnerId === d.playerId).map(d => d.playerId) }
+  return { openedCount, allWon, beatenNpcIds }
 }
 
 function pickCardOffers(g: Game, tier: Tier, count: number): ItemId[] {
@@ -302,7 +292,7 @@ export function resolveKtvMinigame(
   let upgradedByR02 = false
   if (hasPassive(g, 'capitalTable') && finalTier < 6) {
     const rng = sequence(g.rng)
-    if (rng.next() < passiveAmount(g, 'capitalTable')) {
+    if (rng.next() < 0.25) {
       finalTier = (finalTier + 1) as Tier
       upgradedByR02 = true
     }
@@ -310,7 +300,7 @@ export function resolveKtvMinigame(
   }
 
   const offers = pickCardOffers(g, finalTier, tierCfg.offerCount)
-  const xp = train(g, { charm: tierCfg.xp.charm })
+  train(g, tierCfg.xp)
 
   const hostess = hostessById[session.hostessId]
   const summary = forfeited
@@ -320,7 +310,6 @@ export function resolveKtvMinigame(
   g.activeMinigame = null
   g.pendingOffer = {
     source: 'ktv',
-    outingLines: {title:venueById.ktvClub.name, energy:-2, cash:-session.fee, experience:'魅力经验 +' + (xp.charm ?? 0)},
     tier: finalTier,
     offers,
     summary: unlockedAltHostessId ? `${summary} · 解锁限定换装！` : summary,
@@ -359,7 +348,6 @@ export function resolveTableMinigame(
     openedCount = verified.openedCount
     allWon = verified.allWon
     beatenNpcIds = verified.beatenNpcIds
-    recordTable(g, session.npcIds, verified.winners)
   }
 
   const rawTier = (allWon ? Math.min(6, Math.max(1, openedCount)) : 1) as Tier
@@ -378,7 +366,7 @@ export function resolveTableMinigame(
   let upgradedByR02 = false
   if (hasPassive(g, 'capitalTable') && finalTier < 6) {
     const rng = sequence(g.rng)
-    if (rng.next() < passiveAmount(g, 'capitalTable')) {
+    if (rng.next() < 0.25) {
       finalTier = (finalTier + 1) as Tier
       upgradedByR02 = true
     }
@@ -402,7 +390,7 @@ export function resolveTableMinigame(
   }
 
   const offers = pickCardOffers(g, finalTier, 2)
-  const xp = train(g, { charm: 4 })
+  train(g, { charm: 4, background: 4 })
 
   const summary = forfeited
     ? `提前离桌 · 结算 ${tiers[finalTier - 1]}`
@@ -413,8 +401,6 @@ export function resolveTableMinigame(
   g.activeMinigame = null
   g.pendingOffer = {
     source: 'table',
-    outingLines: {title:venueById.cardRoom.name, energy:-2, cash:-session.fee, experience:'魅力经验 +' + (xp.charm ?? 0),
-      people:'同桌 ' + session.npcIds.map(id=>g.contacts[id] ? npcById[id].name : '一位陌生人').join('、')},
     tier: finalTier,
     offers,
     summary,
@@ -444,13 +430,6 @@ export function collectOfferCard(g: Game, index: number) {
     g.inventory.push(id)
   }
   g.pendingOffer = null
-  if ((offer.outingLines || offer.outingDetail) && outingSlot(g)) {
-    const v = venueById[offer.source === 'ktv' ? 'ktvClub' : 'cardRoom']
-    const met = offer.unlockedNpcId ? '结识' + npcById[offer.unlockedNpcId].name : ''
-    const lines = offer.outingLines
-    finishOuting(g,v.districtId,v.id,lines ? {...lines, notes:[offer.summary, '获得' + itemById[id].name],
-      people:[lines.people,met].filter(Boolean).join(' · ')} : [offer.summary,offer.outingDetail,itemById[id].name,met].filter(Boolean).join(' · '))
-  }
   checkAchievements(g)
 }
 

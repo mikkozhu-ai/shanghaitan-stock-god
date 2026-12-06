@@ -1,17 +1,17 @@
-.panel-shade {position:absolute;inset:0;z-index:4;display:flex;justify-content:center;background:#030604e8}
+.panel-shade {position:absolute;inset:0;z-index:4;display:flex;justify-content:center;background:#000b}
 .panel-shell {--head:72px;position:relative;width:min(960px,calc(100% - 16px));display:flex;flex-direction:column;min-height:0;padding:5px;outline:none}
 .panel-head {position:relative;flex:0 0 var(--head);display:flex;align-items:center;gap:12px;padding:0 12px;isolation:isolate;border-bottom:1px solid var(--gold-lo)}
 .panel-banner,.panel-head::before {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2}
 .panel-banner {object-fit:cover;opacity:.55}.panel-head::before {content:'';z-index:-1;background:linear-gradient(90deg,var(--bg-1) 0 30%,transparent)}
-.panel-head h2 {display:flex;align-items:center;gap:6px;font:24px/1 var(--px);white-space:nowrap;color:var(--gold)}
-.panel-wallet {margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--gold);white-space:nowrap}
+.panel-head h2 {display:flex;align-items:center;gap:6px;font:24px/1 var(--px);white-space:nowrap;color:var(--gold-hi)}
+.panel-wallet {margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--gold-hi);white-space:nowrap}
 .panel-wallet b {background:var(--bg-1);padding:2px;animation:amount-change .26s steps(3)}
 @keyframes amount-change {50% {transform:translateY(-2px)}}
 .panel-close {padding:4px}.panel-close svg {width:16px;height:16px}
 .panel-tabs {display:flex;flex-wrap:wrap;gap:2px}
 .panel-tabs button {font:12px/1.2 var(--px);padding:6px 8px}
 .panel-tabs [aria-selected=true] {color:var(--gold-hi);border-bottom:2px solid var(--gold)}
-.panel-tabs sup {background:#8b3428;color:#fff3df;padding:0 3px;font-size:12px}
+.panel-tabs sup {background:#8b3428;color:#fff3df;padding:0 3px}
 .panel-body {position:relative;flex:1;display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);min-height:0}
 .panel-list,.panel-detail,.poker-felt {min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px}
 .panel-list {border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
@@ -26,21 +26,21 @@
 .list-row {--c:var(--bg-2);position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:7px;text-align:left;min-height:38px}
 .list-row[aria-pressed=true] {--c:var(--bg-3);border-left:3px solid var(--gold)}
 .row-icon {width:40px;height:40px;flex:none;overflow:hidden;background:var(--bg-0)}.row-icon img {width:100%;height:100%;object-fit:cover;object-position:50% 10%}
-.row-copy {flex:1;min-width:0;display:grid;gap:3px}.row-copy strong {font:24px/1 var(--px)}.row-copy small {font-size:12px}
+.row-copy {flex:1;min-width:0;display:grid;gap:3px}.row-copy strong {font-size:14px}.row-copy small,.row-info {font-size:12px}
 .row-copy strong[data-unread=true]::before {content:'';display:inline-block;width:4px;height:4px;margin-right:4px;background:var(--up)}
-.row-info {color:var(--gold);font-size:12px}.list-row:disabled {opacity:.45}.list-row:disabled .row-info {color:var(--up)}
-.float-text {position:absolute;top:40%;right:8px;pointer-events:none;background:var(--bg-0);color:var(--gold);font:12px var(--px);animation:float-up .6s steps(6) forwards;z-index:1}
+.row-info {color:var(--gold)}.list-row:disabled {opacity:.45}.list-row:disabled .row-info {color:var(--up)}
+.float-text {position:absolute;top:40%;right:8px;pointer-events:none;background:var(--bg-0);color:var(--gold-hi);font:12px var(--px);animation:float-up .6s steps(6) forwards;z-index:1}
 .float-text.expense {color:var(--ink-2)}@keyframes float-up {to{transform:translateY(-16px);opacity:0}}
-.result-card,.panel-toast {position:absolute;z-index:4;max-width:90%;padding:6px 10px;background:var(--bg-2);color:var(--gold)}
+.result-card,.panel-toast {position:absolute;z-index:4;max-width:90%;padding:6px 10px;background:var(--bg-2);color:var(--gold-hi)}
 .result-card {top:8px;right:12px;border:2px solid var(--gold);text-align:left}
 .panel-toast {top:calc(var(--head) + 5px);left:50%;transform:translateX(-50%);border-bottom:1px solid var(--gold-lo);pointer-events:none}
 .empty {display:grid;place-content:center;justify-items:center;gap:8px;padding:10px;color:var(--ink-2)}.empty svg {width:48px;height:48px;color:var(--gold-lo)}
 .place-scene {position:relative}.place-scene img {width:100%;height:clamp(70px,calc(18 * var(--vh)),170px);object-fit:cover;display:block}
-.place-scene h3 {position:absolute;bottom:4px;left:5px;background:var(--bg-1);padding:4px;color:var(--gold)}
+.place-scene h3 {position:absolute;bottom:4px;left:5px;background:var(--bg-1);padding:4px;color:var(--gold-hi)}
 .activity-rows {display:grid;gap:3px;margin-top:5px}
 .meeting {display:flex;align-items:flex-end;gap:4px;background-size:cover;background-position:center}
 .meeting>img {width:29%;max-height:95%;object-fit:contain;object-position:bottom}
-.speech {flex:1;padding:12px;background:var(--bg-1)}.speech h3,.dossier h3,.identity-card h3 {color:var(--gold);font-size:24px}
+.speech {flex:1;padding:12px;background:var(--bg-1)}.speech h3,.dossier h3,.identity-card h3 {color:var(--gold-hi);font-size:24px}
 .speech p,.dossier p {font:15px/1.7 var(--sans);margin-block:10px}
 .topic-buttons {display:grid;gap:3px}.topic-buttons .list-row {min-height:30px}
 .mail-reader {overflow-wrap:anywhere;padding:6px}.mail-reader h3 {font-size:24px;margin:8px 0;color:var(--ink)}
@@ -56,18 +56,6 @@
 .equipment {display:grid;grid-template-columns:repeat(4,1fr);gap:3px}.equipment span {display:flex;align-items:center;gap:3px;padding:4px}
 .equipment svg {width:16px;height:16px}.equipment [data-owned=false] {color:var(--ink-3)}.equipment [data-owned=false] svg {opacity:.28}
 .profile-stats .empty {display:flex;justify-content:center;align-items:center}.profile-stats .empty svg {width:20px;height:20px}
-.panel-body h3 { font: 24px/1.2 var(--px); }
-.venue-kind,
-.panel-body .meeting-stats-row > *,
-.panel-body .mail-choices-hint,
-.meeting-name-row small,
-.meeting-beats small,
-.residents-head small,
-.sil-meta small,
-.panel-list > small,
-.career-next-note,
-.mail-reader > small,
-.mail-choices-hint { font-size: 12px; }
 @media(max-height:520px){
   .panel-shell {--head:32px;padding:2px 4px}.panel-head {gap:6px;padding-inline:6px}
   .panel-tabs button {padding:3px 6px}.panel-head h2 {font-size:24px}.panel-wallet {font-size:12px}

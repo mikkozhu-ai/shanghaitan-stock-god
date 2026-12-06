@@ -9,7 +9,7 @@ export interface MilestoneDef {
 
 export const netWorthMilestones: readonly MilestoneDef[] = [
   { amount: 100_000, label: '10 万', headline: '十万起步 · 初露锋芒', unlockText: '站稳上海滩第一桶金' },
-  { amount: 500_000, label: '50 万', headline: '五十万身价 · 跻身中产', unlockText: '净资产首次达到五十万元' },
+  { amount: 500_000, label: '50 万', headline: '五十万身价 · 跻身中产', unlockText: '解锁私行闭门晚宴门票' },
   { amount: 1_000_000, label: '100 万', headline: '百万大户 · 气势初成', unlockText: '行动手牌上限 3 → 4 张' },
   { amount: 5_000_000, label: '500 万', headline: '五百万席位 · 游资新贵', unlockText: '商K、牌局每周次数各 +1' },
   { amount: 10_000_000, label: '1000 万', headline: '千万大鳄 · 声震浦江', unlockText: '金卡与红卡人物结识门槛降低 20%' },

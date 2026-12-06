@@ -4,29 +4,27 @@
 
 .terminal {
   --gap:8px; --inset:12px; --dock:84px;
-  height:calc(100 * var(--vh)); display:grid; grid-template-rows:52px minmax(0, 1fr) var(--dock);
-  gap:var(--gap); background:var(--bg-0); padding:6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  height:calc(100 * var(--vh)); display:grid; grid-template-rows:64px minmax(0,1fr) var(--dock);
+  gap:var(--gap); background:var(--bg-0); padding:4px max(4px,env(safe-area-inset-right)) 4px max(4px,env(safe-area-inset-left));
 }
 .mid {position:relative;min-height:0;min-width:0}
 .market-workspace {height:100%;display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,2fr);gap:var(--gap)}
 .topbar,.brand,.account,.clock,.entry-heading,.edition-date,.decision {display:flex;align-items:center}
-.topbar {justify-content:space-between;gap:8px;padding:0 4px 6px;border-bottom:1px solid var(--line);white-space:nowrap;min-width:0}
-.brand {gap:4px;color:var(--gold-lo)}
-.brand h1 {font:24px/1 var(--px);color:var(--ink-2);letter-spacing:.06em}
-.session time, .metric b {font:24px/1 var(--px);color:var(--ink)}
-.clock-screen time {font:24px/1 var(--px)}
-.brand .pixel-icon {width:24px;height:24px}
+.topbar {justify-content:space-between;gap:8px;padding:5px 12px;white-space:nowrap;min-width:0}
+.brand {gap:4px;color:var(--gold)}
+.brand h1,.session time,.metric b,.clock-screen time {font:24px/1 var(--px)}
+.brand .pixel-icon {width:28px;height:28px}
 .session {display:grid;justify-items:start;gap:2px}
-.session>span {background:none;color:var(--gold);font-size:12px;padding:0 4px;border:1px solid var(--gold-lo);line-height:14px}
-.session>span[data-night=true] {background:none;color:#9DC3D4;border-color:#4A7A8F}
+.session>span {background:var(--gold);color:#000;font-size:12px;padding:0 4px}
+.session>span[data-night=true] {background:#79a5b9}
 .clock {gap:3px;padding:5px 6px;align-self:center}
 .clock button,.clock summary {padding:3px 5px;line-height:16px}
 .clock .play {width:24px;height:24px;padding:3px}
 .clock .play svg {width:16px;height:16px}
-.clock-screen {text-align:center;color:var(--ink);min-width:68px}
+.clock-screen {text-align:center;color:var(--gold-hi);min-width:68px}
 .clock-screen time {display:block}
 .session-progress {height:4px;background:var(--bg-3);display:block;margin-top:2px}
-.session-progress i {height:100%;display:block;background:var(--ink-3)}
+.session-progress i {height:100%;display:block;background:var(--gold)}
 .break-badge {font-size:24px}
 .break-open {margin-left:2px}
 .paused-label {font-size:12px;animation:clock-blink 1s steps(2) infinite}
@@ -36,61 +34,26 @@
 summary::-webkit-details-marker {display:none}
 .settings summary {width:28px;height:28px}
 .settings .pixel-icon {width:18px;height:18px}
-.settings-menu {position:absolute;right:0;top:100%;min-width:156px;display:grid;gap:4px;padding:8px;background:var(--bg-1);border:1px solid var(--line);z-index:30;box-shadow:3px 3px 0 var(--bg-0)}
-.settings-menu button {text-align:left;min-height:28px}
+.settings-menu {position:absolute;right:0;top:100%;min-width:128px;display:grid;gap:3px;padding:6px;background:var(--bg-1);border:1px solid var(--line)}
+.settings-menu button {text-align:left}
 .account {gap:0}
 .metric {display:grid;gap:1px;align-content:center;line-height:1;min-width:0;padding:0 9px}
 .metric+.metric {border-left:1px solid var(--line)}
-.metric small {font-size:12px;color:var(--ink-2)}
+.metric small {font-size:12px;color:var(--ink-3)}
 .worth {text-align:left}.worth b {color:var(--gold-hi)}
 .short-label {display:none}
 .entry-heading,.edition-date {justify-content:space-between}
 .decision {gap:6px}
-.session > span[data-weekend=true] { background: none; }
-.clock .speed-btn[aria-pressed=true] { color: var(--gold-hi); }
-.clock .speed-cycle { color: var(--gold-hi); display: none; }
-.start-week-btn,
-.jump-event-btn { font-size: 12px; }
-.metric b.up { color: var(--up); }
-.metric b.down { color: var(--down); }
 @media(max-width:1100px){.brand .pixel-icon{display:none}.metric{padding-inline:4px}.topbar{gap:4px}}
 @media(max-height:520px){
-  .terminal {--gap:3px;--inset:5px;--dock:56px;padding-block:3px;grid-template-rows:44px minmax(0, 1fr) var(--dock)}
-  .topbar {padding:0 2px 3px;gap:4px}
+  .terminal {--gap:3px;--inset:5px;--dock:56px;padding-block:2px;grid-template-rows:43px minmax(0,1fr) var(--dock)}
+  .topbar {padding:3px 6px;gap:3px}
   .wide-label,.pnl-amount {display:none}.short-label {display:inline}
-  .clock {padding:3px;gap:3px;flex:none}.clock button,.clock summary {
-    min-width:36px;
-    height:34px;
-    padding:0 6px}
-  .session {gap:2px;flex:none}
-  .metric {padding-inline:6px;flex:none}.metric b {letter-spacing:-1px}
-  .brand { display: none; }
-  .session time { font-size: 12px; }
-  .clock .speed-btn { display: none; }
-  .clock .speed-cycle { display: grid; place-items: center; }
-  .clock .play { min-width: 36px; height: 34px; padding: 0 6px; width: 36px; }
-  .clock .play svg { width: 20px; height: 20px; }
-  .break-badge { font-size: 24px; }
-  .account { flex: 0 1 auto; min-width: 0; overflow: hidden; }
-  .metric.monthly-net { display: none; }
-  .topbar button, .topbar summary { min-width: 36px; min-height: 34px; }
-  .settings { flex: none; }
-  .settings summary { width: 36px; height: 34px; }
-  .settings .pixel-icon { width: 20px; height: 20px; }
+  .brand .pixel-icon {display:none}.brand h1 {font-size:18px}
+  .clock {padding:3px 4px;gap:1px}.clock button,.clock summary {padding-inline:3px}
+  .session {gap:0}.session>span {line-height:11px}
+  .metric {padding-inline:3px}.metric b {letter-spacing:-1px}
 }
 @media(max-width:760px) and (orientation:landscape) {
-  .clock-screen {min-width:50px}
-}
-@media (max-height: 520px) and (max-width: 760px){
-  .metric.cash,
-.jump-event-btn .short-label { display: none; }
-}
-
-.session span[data-weekend="true"] {
-  background: none;
-  color: var(--gold);
-  border-color: var(--gold);
-}
-.start-week-btn {
-  padding: 2px 8px;
+  .brand h1 {font-size:12px}.session time {font-size:18px}.topbar {gap:1px}.clock-screen {min-width:50px}
 }

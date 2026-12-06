@@ -1,15 +1,14 @@
-import { growth } from '../content/growth'
 import type { Stat } from '../content/places'
 import { statUnlocks, statUnlocksByStat, type StatTierThreshold, type StatUnlock } from '../content/statUnlocks'
 import type { Game } from './model'
 
-export function hasStatUnlock(g: Pick<Game, 'stats' | 'unlockedStatTiers'>, stat: Stat, threshold: StatTierThreshold): boolean {
-  return (g.stats?.[stat] ?? 0) >= threshold || statUnlocksByStat[stat].some(u => u.threshold === threshold && g.unlockedStatTiers?.includes(u.id))
+export function hasStatUnlock(g: Pick<Game, 'stats'>, stat: Stat, threshold: StatTierThreshold): boolean {
+  return (g.stats?.[stat] ?? 0) >= threshold
 }
 
-export function nextStatUnlock(g: Pick<Game, 'stats' | 'unlockedStatTiers'>, stat: Stat): { unlock: StatUnlock; remaining: number } | null {
+export function nextStatUnlock(g: Pick<Game, 'stats'>, stat: Stat): { unlock: StatUnlock; remaining: number } | null {
   const cur = g.stats?.[stat] ?? 0
-  const next = statUnlocksByStat[stat].find(u => !hasStatUnlock(g, stat, u.threshold))
+  const next = statUnlocksByStat[stat].find(u => cur < u.threshold)
   return next ? { unlock: next, remaining: next.threshold - cur } : null
 }
 
@@ -35,18 +34,18 @@ export function checkStatUnlocks(g: Game, silent = false): StatUnlock | null {
 }
 
 /** T026 §3 + §4.2：体力 50 每日精力回复 +1（基础 2） */
-export function dailyEnergyGain(g: Pick<Game, 'stats' | 'unlockedStatTiers'>): number {
+export function dailyEnergyGain(g: Pick<Game, 'stats'>): number {
   return 2 + (hasStatUnlock(g, 'vitality', 50) ? 1 : 0)
 }
 
 /** T026 §3 + §4.2：体力 100 周末精力 +3（基础 4） */
-export function weekendEnergyGain(g: Pick<Game, 'stats' | 'unlockedStatTiers'>): number {
+export function weekendEnergyGain(g: Pick<Game, 'stats'>): number {
   return 4 + (hasStatUnlock(g, 'vitality', 100) ? 3 : 0)
 }
 
 /** T026 §4.2：体力 25 精力上限 +1，体力 75 精力上限再 +2 */
-export function vitalityCapBonus(g: Pick<Game, 'stats' | 'unlockedStatTiers'>): number {
-  return (hasStatUnlock(g, 'vitality', 25) ? growth.energyAt25 : 0) + (hasStatUnlock(g, 'vitality', 75) ? growth.energyAt75 : 0)
+export function vitalityCapBonus(g: Pick<Game, 'stats'>): number {
+  return (hasStatUnlock(g, 'vitality', 25) ? 1 : 0) + (hasStatUnlock(g, 'vitality', 75) ? 2 : 0)
 }
 
 /** T026 §4.2：能力 50 情报卡显示 2 档幅度区间 */
@@ -59,11 +58,18 @@ export function magnitudeBandText(direction: 1 | -1 | 0, strength: 1 | 2 | 3): s
 }
 
 /** T026 §4.2：能力 75 道具卡效果 +20% */
-export function cardEffectBoost(g: Pick<Game, 'stats' | 'unlockedStatTiers'>): number {
+export function cardEffectBoost(g: Pick<Game, 'stats'>): number {
   return hasStatUnlock(g, 'ability', 75) ? 1.2 : 1
 }
 
+/** T026 §4.2 魅力 50（一次约见可聊 2 话题）+ §4.4 人物册 12 人（全体每周可约见 2 次） */
+export function weeklyMeetingsCap(g: Pick<Game, 'stats' | 'contacts'>): number {
+  const charmBonus = hasStatUnlock(g, 'charm', 50) ? 1 : 0
+  const rosterBonus = Object.keys(g.contacts ?? {}).length >= 12 ? 1 : 0
+  return 1 + charmBonus + rosterBonus
+}
+
 /** T026 §4.2：魅力 100 人物主动来信频率 ×2 */
-export function proactiveMailMultiplier(g: Pick<Game, 'stats' | 'unlockedStatTiers'>): number {
+export function proactiveMailMultiplier(g: Pick<Game, 'stats'>): number {
   return hasStatUnlock(g, 'charm', 100) ? 2 : 1
 }

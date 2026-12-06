@@ -17,21 +17,18 @@ describe('半年股息与固收票息', () => {
     expect(dateAt(g.week).month).toBe(month)
     prepareWeek(g)
     Object.assign(g.dividendRates, { cn3: .027, gl11: 0, gl6: .008, gl9: 0, gl5: .014 })
-    g.contacts.g04 = g.contacts.b02 = 5
-    g.crew = ['g04','b02']
+    g.contacts.g04 = g.contacts.b02 = 1
     for (const id of ['cn3', 'fi2', 'fi10']) trade(g, id, 'long', 2, .1)
     while (!g.closed) tickMarket(g)
     openNextDay(g)
     for (const id of ['gl11', 'gl6']) trade(g, id, 'long', 2, .1)
-    for (const id of ['gl9', 'gl5']) expect(trade(g, id, 'short', 1, .1)).toBe(true)
-    const margin = () => Object.values(g.positions).reduce((sum, p) => sum + p.margin, 0)
-    const openingMargin = margin(), openingFees = g.ledger.fees
+    for (const id of ['gl9', 'gl5']) trade(g, id, 'short', 1, .1)
     const cash = g.cash
     projectBill(g)
     expect(g.cash).toBe(cash)
     nextMonth(g)
     const bill = g.pendingStatement!
-    const value = (id: string) => (g.positions[id]?.qty ?? 0) * g.quotes[id].price
+    const value = (id: string) => g.positions[id].qty * g.quotes[id].price
     const fraction = month === 6 || month === 12 ? .5 : 0
     const dividend = (value('cn3') * .027 + value('gl6') * .008) * fraction
     const coupon = (value('fi2') * .034 + value('fi10') * .108 * 1.08) * 1.18 * fraction
@@ -41,10 +38,8 @@ describe('半年股息与固收票息', () => {
     expect(bill.income.coupon).toBeCloseTo(coupon)
     expect(bill.coupon).toBe(bill.income.coupon)
     expect(bill.expenses.interest).toBeCloseTo(interest)
-    const releasedMargin = openingMargin - margin()
-    const closeProceeds = releasedMargin + g.ledger.trading - (g.ledger.fees - openingFees)
-    expect(g.cash - cash - closeProceeds).toBeCloseTo(bill.salary + dividend + coupon - bill.living - bill.housing - interest)
-    expect(bill.netCashFlow).toBeCloseTo(g.cash - cash - releasedMargin - openingFees + g.ledger.incidental)
+    expect(g.cash - cash).toBeCloseTo(bill.salary + dividend + coupon - bill.living - bill.housing - interest)
+    expect(bill.netCashFlow).toBeCloseTo(g.cash - cash - g.ledger.fees)
     const paid = g.cash
     nextMonth(g)
     confirmStatement(g)

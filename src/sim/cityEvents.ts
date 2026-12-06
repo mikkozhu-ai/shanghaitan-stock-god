@@ -1,10 +1,5 @@
-import { outingRules } from '../content/outing'
-import { growth, reputationFromXp } from '../content/growth'
-import { changeFavor } from './relationships'
-import { socialRules } from '../content/social'
-import { changeReputation, convertedReward, refreshDerivedStats } from './derivedStats'
 import { cityEventById, cityEvents } from '../content/cityEvents'
-import { equipment, type DistrictId } from '../content/places'
+import { equipment, statKeys, type DistrictId } from '../content/places'
 import { roster } from '../content/roster'
 import { BARS_PER_DAY, TICKS } from './calendar'
 import { applyRumorFilter, rumorHash } from './intel/rumor'
@@ -14,7 +9,7 @@ import { earn, sendMail, unlock } from './mail'
 import { announce, assetById, clock, report, type Game, type PendingCityEvent } from './model'
 import { addEffect } from './prices'
 import { sequence } from './rng'
-import { eligible, maxEnergy, train } from './stats'
+import { eligible, gain, maxEnergy, train } from './stats'
 
 export function dayKey(g: Game): number {
   return g.week * 5 + Math.floor(g.tick / BARS_PER_DAY)
@@ -35,18 +30,17 @@ export function cityEventHash(seed: number, ...parts: (string | number)[]): numb
   return h >>> 0
 }
 
-export function maybeTriggerCityEvent(g: Game, districtId: DistrictId, venueId: string): PendingCityEvent | null {
+/** 每次逛逛后 25% 概率触发本城区小事件（首次到访该场所 100% 触发），每天最多 1 次；纯确定性哈希保证读档结果一致 */
+export function maybeTriggerCityEvent(g: Game, districtId: DistrictId, venueId: string, force = false): PendingCityEvent | null {
   const today = dayKey(g)
-  if (g.pendingCityEvent) return null
+  if (g.pendingCityEvent || (!force && g.venueLog.cityEventDay === today)) return null
   const h = cityEventHash(g.seed, 'trigger', today, districtId, venueId, g.venueLog.strollCount)
   const rng = sequence(h)
-  if (rng.next() >= outingRules.cityChance) return null
-  const pool = cityEvents.filter(e => e.districtId === districtId && e.choices.some(c =>
-    (!c.energyCost || c.energyCost <= g.energy) && (!c.cashCost || c.cashCost <= g.cash)))
+  if (!force && rng.next() >= 0.25) return null
+  const pool = cityEvents.filter(e => e.districtId === districtId)
   if (!pool.length) return null
   const unseen = pool.filter(e => !(g.seenCityEvents ?? []).includes(e.id))
-  if (!unseen.length) return null
-  const list = unseen
+  const list = unseen.length ? unseen : pool
   const picked = list[Math.floor(rng.next() * list.length)]
   g.venueLog.cityEventDay = today
   g.seenCityEvents ??= []
@@ -55,7 +49,7 @@ export function maybeTriggerCityEvent(g: Game, districtId: DistrictId, venueId: 
   return g.pendingCityEvent
 }
 
-export function emitStreetRumor(g: Game, label: string, assetId: string, tier: 'normal' | 'blue', key: string) {
+function emitStreetRumor(g: Game, label: string, assetId: string, tier: 'normal' | 'blue', key: string) {
   const exact = exactReturn(g, assetId, 2)
   const truthDir: 1 | -1 = exact.totalReturn >= 0 ? 1 : -1
   const truthStr = nonZeroStrength(exact.totalReturn)
@@ -65,7 +59,8 @@ export function emitStreetRumor(g: Game, label: string, assetId: string, tier: '
   const quote = `${label}：未来两周 ${name} 走势偏${filtered.direction > 0 ? '强' : '弱'}（${tierArrows(filtered.direction, filtered.strength)}）。`
   const now = clock(g)
   addSignal(g, {
-    source: 'street',
+    source: 'npc',
+    sourceId: tier === 'blue' ? 'b05' : 'n02',
     topic: 'rumor',
     assetId,
     direction: filtered.direction,
@@ -89,7 +84,6 @@ export function resolveCityEvent(g: Game, choiceId: string) {
   if (choice.energyCost && g.energy < choice.energyCost) return announce(g, '精力不足')
   if (choice.cashCost && g.cash < choice.cashCost) return announce(g, '现金不足')
 
-  const energyBefore = g.energy, cashBefore = g.cash
   if (choice.energyCost) g.energy -= choice.energyCost
   if (choice.cashCost) {
     g.cash -= choice.cashCost
@@ -103,7 +97,7 @@ export function resolveCityEvent(g: Game, choiceId: string) {
 
   switch (`${def.id}:${choiceId}`) {
     case 'bund_wallet:police':
-      changeReputation(g, 3, '城市事件')
+      g.reputation = Math.min(100, g.reputation + 3)
       outcome = '交还巡警，声望 +3'
       break
     case 'bund_wallet:contact': {
@@ -126,14 +120,15 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       break
     }
     case 'bund_note:decline':
-      convertedReward(g, 'background', growth.formerXp.teaNote)
-      outcome = `克制守矩，声望 +${reputationFromXp(growth.formerXp.teaNote)}`
+      train(g, { background: 4 })
+      outcome = '克制守矩，背景经验 +4'
       break
     case 'bund_singer:drink':
-      outcome = `相谈甚欢，魅力经验 +${train(g, { charm: 8 }).charm ?? 0}`
+      train(g, { charm: 8 })
+      outcome = '相谈甚欢，魅力经验 +8'
       break
     case 'ljz_badge:return':
-      changeReputation(g, 3, '城市事件')
+      g.reputation = Math.min(100, g.reputation + 3)
       outcome = '归还工牌，声望 +3'
       break
     case 'ljz_badge:sneak': {
@@ -142,7 +137,7 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       const target = hits[0]?.assetId ?? ljzBeat[Math.floor(rng.next() * ljzBeat.length)]
       const tag = emitStreetRumor(g, '内场路演风声', target, 'blue', 'ljz_badge_' + pending.dayKey)
       if (roll < 0.2) {
-        changeReputation(g, -5, '城市事件')
+        g.reputation = Math.max(0, g.reputation - 5)
         outcome = `拿到风声（${tag}），但出门被安保识破，声望 −5`
       } else {
         outcome = `顺利听到内场风声：${tag}`
@@ -157,7 +152,8 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       break
     }
     case 'ljz_ma:headphones':
-      outcome = `专注研读财报，能力经验 +${train(g, { ability: 4 }).ability ?? 0}`
+      train(g, { ability: 4 })
+      outcome = '专注研读财报，能力经验 +4'
       break
     case 'ljz_headhunter:interview':
       g.cityBuffs.salaryBonusMonth = month
@@ -172,9 +168,10 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       if (unowned.length) {
         const gear = unowned[0]
         g.equipment.push(gear.id)
+        for (const k of statKeys) gain(g, k, gear.bonus[k] ?? 0)
         outcome = `黄牛交货，直接入手 ${gear.name}`
       } else {
-        changeReputation(g, 3, '城市事件')
+        g.reputation = Math.min(100, g.reputation + 3)
         outcome = '静安寺装备已集齐，转手加价转出，声望 +3'
       }
       break
@@ -189,7 +186,7 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       }
       break
     case 'ja_press:accept': {
-      changeReputation(g, 6, '城市事件')
+      g.reputation = Math.min(100, g.reputation + 6)
       const topHolding = Object.entries(g.positions)
         .sort((a, b) => b[1].qty * g.quotes[b[0]].price - a[1].qty * g.quotes[a[0]].price)[0]?.[0]
       if (topHolding) {
@@ -225,12 +222,12 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       }
       break
     case 'wt_chess:play':
-      convertedReward(g, 'background', growth.formerXp.chess)
+      train(g, { background: 6 })
       if (roll < 0.2 && !g.contacts.r01 && eligible(g, roster.find(n => n.id === 'r01')!)) {
         unlock(g, 'r01')
         outcome = '棋局得老先生赏识，结识红卡人物 顾秉诚！'
       } else {
-        outcome = `与老先生对弈一盘，声望 +${reputationFromXp(growth.formerXp.chess)}`
+        outcome = '与老先生对弈一盘，背景经验 +6'
       }
       break
     case 'zj_canteen:treat': {
@@ -240,7 +237,8 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       break
     }
     case 'zj_canteen:eat':
-      outcome = `踏实吃完午饭，体力经验 +${train(g, { vitality: 2 }).vitality ?? 0}`
+      train(g, { vitality: 2 })
+      outcome = '踏实吃完午饭，体力经验 +2'
       break
     case 'zj_angel:invest':
       g.pendingInvestments.push({
@@ -258,7 +256,9 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       outcome = '打车顺利回城，保存了精力'
       break
     case 'zj_subway:walk':
-      outcome = `走回市区，体力经验 +${train(g, { vitality: 4 }).vitality ?? 0}，精力 −1`
+      train(g, { vitality: 4 })
+      g.energy = Math.max(0, g.energy - 1)
+      outcome = '走回市区，体力经验 +4，精力 −1'
       break
     case 'qt_tennis:match': {
       const qtNpcs = roster.filter(n => n.district === '前滩')
@@ -270,11 +270,11 @@ export function resolveCityEvent(g: Game, choiceId: string) {
         outcome = `三盘激战结缘，结识前滩人物 ${picked.name}`
       } else if (known.length) {
         const picked = known[Math.floor(rng.next() * known.length)]
-        const before = g.favor[picked.id]
-        changeFavor(g, picked.id, 1)
-        outcome = `球场切磋加温，与 ${picked.name} 人情 +${g.favor[picked.id]-before}`
+        g.contacts[picked.id] = Math.min(5, g.contacts[picked.id] + 1)
+        outcome = `球场切磋加温，与 ${picked.name} 亲密度 +1`
       } else {
-        outcome = `酣畅三盘，体力经验 +${train(g, { vitality: 6 }).vitality ?? 0}`
+        train(g, { vitality: 6 })
+        outcome = '酣畅三盘，体力经验 +6'
       }
       break
     }
@@ -284,29 +284,18 @@ export function resolveCityEvent(g: Game, choiceId: string) {
       outcome = '加入滨江跑团，本月精力上限 +1'
       break
     case 'qt_run:solo':
-      outcome = `独自完成沿江慢跑，体力经验 +${train(g, { vitality: 5 }).vitality ?? 0}`
+      train(g, { vitality: 5 })
+      outcome = '独自完成沿江慢跑，体力经验 +5'
       break
     case 'qt_museum:stay':
-      const xp = train(g, { charm: 6 })
-      convertedReward(g, 'background', growth.formerXp.museum)
-      outcome = `听完压轴导览，魅力经验 +${xp.charm ?? 0} · 声望 +${reputationFromXp(growth.formerXp.museum)}`
+      train(g, { charm: 6, background: 6 })
+      outcome = '听完压轴导览，魅力经验 +6 · 背景经验 +6'
       break
     default:
       break
   }
 
   g.pendingCityEvent = null
-  refreshDerivedStats(g)
-  if (g.lastStroll) {
-    const note = choice.label + '（' + choice.costText + '） · ' + outcome
-    g.lastStroll.summary += ' · ' + note
-    const lines = g.lastStroll.lines
-    if (lines) {
-      lines.energy += g.energy - energyBefore
-      lines.cash += g.cash - cashBefore
-      ;(lines.notes ??= []).push(note)
-    }
-  }
   report(g, outcome)
 }
 
@@ -320,11 +309,7 @@ export function settleInvestments(g: Game) {
       continue
     }
     const won = sequence(inv.hash).next() < inv.winProb
-    if (inv.repayNpcId) {
-      const payout = Math.round(inv.amount * (won ? inv.multiplier : socialRules.poorReturn))
-      earn(g, payout)
-      sendMail(g, { category: 'npc', npcId: inv.repayNpcId, title: inv.name + ' · 借款归还', body: '已汇回 ¥' + payout.toLocaleString('zh-CN') })
-    } else if (won) {
+    if (won) {
       const payout = inv.amount * inv.multiplier
       earn(g, payout)
       const msg = `${inv.name} 融资退出，获 ¥${payout.toLocaleString('zh-CN')}（${inv.multiplier}×回报）！`

@@ -1,5 +1,3 @@
-import { outingSlot } from '../sim/outingClock'
-import { circles } from '../content/growth'
 import { useEffect, useRef, useState } from 'react'
 import { avatarFaceBox, origins } from '../content/origins'
 import { itemById, maxCards, type Game } from '../sim/model'
@@ -87,7 +85,7 @@ export function BottomLordDock({
   const insufficient = hoverCost > g.energy
 
   return (
-    <footer className="dock">
+    <footer className="dock px-frame">
       {/* 左：工牌（我是谁 22%） */}
       <button
         type="button"
@@ -104,7 +102,7 @@ export function BottomLordDock({
             <strong>{g.person.name}</strong>
             <small>{g.person.age}岁</small>
           </span>
-          <small className="lord-sub">{origins[g.person.origin].name} · {circles[g.circle].title} · 声望 {g.reputation}</small>
+          <small className="lord-sub">{origins[g.person.origin].name} · 声望 {g.reputation}</small>
         </span>
       </button>
 
@@ -156,7 +154,6 @@ export function BottomLordDock({
                   <b>{label}</b>
                   {cost > 0 && <small className={lack ? 'up' : ''}>{cost}⚡</small>}
                 </span>
-                {id === 'stroll' && outingSlot(g) && <i className="outing-dot" aria-label="休市可出门"/>}
                 {id === 'mail' && unread > 0 && <sup className="unread">{unread}</sup>}
                 {((id === 'action' && newContact) || (id === 'profile' && newDirectory)) && (
                   <i className="new-dot" aria-label="新收录" />

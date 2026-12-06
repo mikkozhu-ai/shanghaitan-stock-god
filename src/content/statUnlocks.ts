@@ -21,7 +21,7 @@ export const statColors: Record<Stat, string> = {
 export const statUnlocks: readonly StatUnlock[] = [
   // 背景
   { stat: 'background', threshold: 25, id: 'bg_25', label: '风声提前 1 天', detail: '圈内重要事件风声至少提前 1 个交易日送达' },
-  { stat: 'background', threshold: 50, id: 'bg_50', label: '晚宴提前一档开放', detail: '大户室即可进入私行闭门晚宴' },
+  { stat: 'background', threshold: 50, id: 'bg_50', label: '私行晚宴门票', detail: '免资产门槛进入陆家嘴私行闭门晚宴' },
   { stat: 'background', threshold: 75, id: 'bg_75', label: '风声提前 3 天', detail: '圈内重要事件风声提前 3 个交易日送达' },
   { stat: 'background', threshold: 100, id: 'bg_100', label: '每月一封红卡人物密信', detail: '每月月初自动收到一封红卡圈层的高价值密信' },
   // 能力
@@ -30,13 +30,13 @@ export const statUnlocks: readonly StatUnlock[] = [
   { stat: 'ability', threshold: 75, id: 'ab_75', label: '道具卡效果 +20%', detail: '道具卡收益与资金推涨效果额外提升 20%' },
   { stat: 'ability', threshold: 100, id: 'ab_100', label: '交易台显示主力资金流向', detail: '左侧交易台实时展示当前标的的主力资金流向指示' },
   // 财力
-  { stat: 'wealth', threshold: 25, id: 'wl_25', label: '搭话成功率 +5%', detail: '向普卡、蓝卡搭话成功率额外 +5%' },
+  { stat: 'wealth', threshold: 25, id: 'wl_25', label: '偶遇率 +5%', detail: '逛逛各城区场所偶遇新人物概率额外 +5%' },
   { stat: 'wealth', threshold: 50, id: 'wl_50', label: '金卡人物门槛 −20%', detail: '金卡人物的结识资产与属性门槛再降 20%' },
   { stat: 'wealth', threshold: 75, id: 'wl_75', label: '手牌上限 +1', detail: '行动栏可同时持有的行动卡上限额外 +1' },
   { stat: 'wealth', threshold: 100, id: 'wl_100', label: '每季度免费大宗折价', detail: '每季度自动获得一次大宗折价 95 折建仓机会' },
   // 魅力
-  { stat: 'charm', threshold: 25, id: 'ch_25', label: '初识人情 2 点', detail: '新认识的人自带 2 点人情' },
-  { stat: 'charm', threshold: 50, id: 'ch_50', label: '人情上限 4 点', detail: '每位人物的人情上限提高到 4 点' },
+  { stat: 'charm', threshold: 25, id: 'ch_25', label: '约见亲密 +1 概率翻倍', detail: '约见人物时额外触发亲密度 +1 的概率翻倍' },
+  { stat: 'charm', threshold: 50, id: 'ch_50', label: '一次约见聊两个话题', detail: '同一人物每周可连续约见聊 2 个不同话题' },
   { stat: 'charm', threshold: 75, id: 'ch_75', label: '所有消费 −15%', detail: '逛逛场所消费与装备购置价格额外减免 15%' },
   { stat: 'charm', threshold: 100, id: 'ch_100', label: '人物主动来信频率 ×2', detail: '熟识人物主动发送风声与复盘来信的概率翻倍' },
   // 体力

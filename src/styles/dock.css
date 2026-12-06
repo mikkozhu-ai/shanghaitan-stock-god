@@ -7,13 +7,14 @@
   height: var(--dock);
   grid-template-columns: minmax(0, 22fr) minmax(0, 50fr) minmax(0, 28fr);
   align-items: stretch;
-  padding: 8px 4px 0;
-  border-top: 1px solid var(--line);
+  padding: 6px 10px;
+  background: var(--bg-1);
   overflow: visible;
 }
 .dock > .dock-mid,
 .dock > .hand-zone {
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--gold-lo);
+  box-shadow: -1px 0 #000;
   padding-left: 10px;
   margin-left: 10px;
 }
@@ -62,7 +63,7 @@
 }
 .lord-name strong {
   font: 24px/1 var(--px);
-  color: var(--ink);
+  color: var(--gold-hi);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -76,7 +77,7 @@
   text-overflow: ellipsis;
 }
 
-/* 中：行动台（精力条在 4 个按钮正上方，等宽铺满） */
+/* 中：行动台（精力条在 5 按钮正上方，等宽铺满） */
 .dock-mid {
   display: flex;
   flex-direction: column;
@@ -89,7 +90,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink-2);
+  color: var(--gold);
   line-height: 1;
 }
 .dock-energy.is-short {
@@ -115,10 +116,10 @@
   border: 1px solid var(--bg-0);
 }
 .energy-bar i[data-lit=true] {
-  background: var(--energy);
+  background: var(--gold);
 }
 .energy-bar i[data-preview=drain] {
-  background: #E3EDB4;
+  background: var(--gold-hi);
   animation: energy-drain .45s steps(2) infinite;
 }
 .energy-bar i[data-preview=short] {
@@ -132,7 +133,7 @@
 .actions {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 5px;
   min-width: 0;
   min-height: 0;
@@ -145,7 +146,7 @@
   justify-content: center;
   gap: 6px;
   padding: 2px 6px;
-  color: var(--ink-3);
+  color: var(--gold-lo);
   min-width: 0;
 }
 .actions .pixel-icon {
@@ -162,13 +163,13 @@
   min-width: 0;
 }
 .actions b {
-  font: 24px/1 var(--px);
+  font-size: 12px;
   color: var(--ink);
   white-space: nowrap;
 }
 .actions small {
-  font-size: 12px;
-  color: var(--energy);
+  font-size: 11px;
+  color: var(--gold);
   white-space: nowrap;
 }
 .actions small.up {
@@ -192,9 +193,9 @@
   right: 2px;
 }
 .actions sup {
-  font: 12px/1 var(--px);
-  padding: 2px 4px;
-  color: var(--gold);
+  font: 11px/1 var(--px);
+  padding: 1px 3px;
+  color: var(--gold-hi);
   background: var(--bg-0);
 }
 .actions .unread,
@@ -203,8 +204,8 @@
   color: #ffebdf;
 }
 .new-dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 /* 右：手牌（3 张扇形重叠、上缘高出主公台 16px，空位淡虚影） */
@@ -269,7 +270,7 @@
   display: none;
 }
 .hand-card-btn .card-face b {
-  font-size: 12px;
+  font-size: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -283,7 +284,7 @@
   padding: 2px 6px;
   background: var(--bg-0);
   border: 1px solid var(--gold);
-  color: var(--gold);
+  color: var(--gold-hi);
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
@@ -297,27 +298,23 @@
   display: block;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--line);
-  opacity: 1;
-  background: repeating-linear-gradient(45deg, transparent 0 5px, #ffffff0a 5px 7px),
-    var(--bg-1);
+  border: 1px dashed var(--line);
+  opacity: .25;
+  background: transparent;
   pointer-events: none;
-  outline: 1px solid var(--line-dim);
-  outline-offset: -5px;
 }
 .hand-empty-cta {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  padding: 6px 10px;
+  padding: 3px 8px;
   font-size: 12px;
-  color: var(--ink);
-  background: var(--bg-2);
+  color: var(--gold);
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
   border: 1px solid var(--gold-lo);
   white-space: nowrap;
   z-index: 5;
-  border-color: var(--line);
 }
 .hand-empty-cta:hover {
   color: var(--gold-hi);
@@ -334,7 +331,7 @@
   position: absolute;
   left: 2px;
   top: 1px;
-  font: 12px/1 var(--px);
+  font: 10px/1 var(--px);
   padding: 1px 2px;
   background: var(--rarity);
   color: #101710;
@@ -401,85 +398,28 @@
 }
 .card-back svg { width: 48%; height: auto; background: var(--bg-1); }
 
-.card-verb { font-size: 12px; border-radius: 0; font-weight: 400; padding: 0 2px; }
-.card-effect-line { font-size: 12px; }
-/* 矮屏主公台高 56px。 */
+/* 矮屏适配（844x390，主公台 56px） */
 @media (max-height: 520px) {
-  .dock { padding: 4px 2px 0; }
+  .dock { padding: 3px 6px; }
   .dock > .dock-mid,
   .dock > .hand-zone { margin-left: 5px; padding-left: 6px; }
   .lord-badge { padding: 2px 5px; gap: 5px; }
   .lord-badge .face { width: 38px; height: 38px; }
-  .lord-name strong { font-size: 12px; }
+  .lord-name strong { font-size: 16px; }
   .lord-name small,
   .lord-sub { display: none; }
   .dock-mid { gap: 3px; }
   .energy-label { display: none; }
   .energy-bar { height: 4px; }
-  .energy-num { font-size: 12px; }
+  .energy-num { font-size: 11px; }
   .actions { gap: 3px; }
-  .actions button { padding: 2px; gap: 4px; }
-  .actions .action-copy { display: flex; }
+  .actions button { padding: 2px; }
+  .actions .action-copy { display: none; }
   .actions .pixel-icon { width: 20px; height: 20px; }
   .hand-fan { height: 56px; margin-top: -8px; }
   .hand-slot { width: 44px; height: 56px; }
   .hand-slot + .hand-slot { margin-left: -6px; }
   .hand-card-btn .card-face b { display: none; }
   .hand-card-btn .card-face { grid-template-rows: 1fr; }
-  .actions b { font-size: 12px; }
-  .actions .action-copy small,
-  .hand-card-btn .card-verb { display: none; }
-}
-
-/* ── §6.4 行动栏图标放大至 32px + 情报网飞入闪动 ── */
-.dock .actions .pixel-icon {
-  width: 32px;
-  height: 32px;
-}
-.dock .actions button.intel-pulse {
-  border-color: var(--intel-copper);
-  box-shadow: 0 0 0 2px var(--gold), inset 0 0 10px rgba(244, 213, 140, 0.35);
-  animation: intel-dock-pulse 620ms steps(4) both;
-}
-@keyframes intel-dock-pulse {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.07); }
-  100% { transform: scale(1); }
-}
-@media (max-height: 520px) {
-  .dock .actions .pixel-icon {
-    width: 24px;
-    height: 24px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dock .actions button.intel-pulse {
-    animation: none;
-  }
-}
-
-/* ── 6. 新 36 卡面（动词图标 + 一行效果）── */
-.card-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 4px;
-}
-.card-verb {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  background: rgba(10, 16, 13, 0.78);
-  border: 1px solid currentColor;
-}
-.card-verb .pixel-icon { width: 11px; height: 11px; }
-.card-verb i { font-style: normal; }
-.card-effect-line {
-  color: var(--gold, #e4c173);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+  .hand-empty-cta { font-size: 11px; padding: 2px 5px; }
 }

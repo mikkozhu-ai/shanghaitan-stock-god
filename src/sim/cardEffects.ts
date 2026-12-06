@@ -1,8 +1,6 @@
-import { passiveAmount } from './model'
-import { changeReputation } from './derivedStats'
 import { assets, categories, type Asset } from '../content/assets'
 import { isTargetValidForCard, type ItemId } from '../content/cards'
-import { circles } from '../content/growth'
+import { careerTierFor } from '../content/career'
 import { regimes } from '../content/macro'
 import { roster } from '../content/roster'
 import { BARS_PER_DAY, TICKS } from './calendar'
@@ -10,7 +8,7 @@ import { addSignal } from './intel/signals'
 import { exactReturn, nonZeroStrength, tierArrows } from './intel/truth'
 import { dateAt, ensureMacroForWeek, periodAt } from './macro'
 import { earn, introduction, sendMail, unlock } from './mail'
-import { announce, assetById, clock, itemById, type Game } from './model'
+import { announce, assetById, clock, hasPassive, itemById, type Game } from './model'
 import { addDaysEffect, forecast, recordPrice, track } from './prices'
 import { sequence } from './rng'
 import { eligible, maxEnergy } from './stats'
@@ -33,9 +31,9 @@ export function cardLiquidityScale(g: Game, assetId: string): number {
   return +Math.max(0.28, Math.pow(300_000 / capitalScale, 0.28)).toFixed(3)
 }
 
-/** T028：高阶折价/退回/护盾类卡额度封顶，随圈层晋升放宽 */
+/** T028：高阶折价/退回/护盾类卡额度封顶，随职级跃迁放宽 */
 export function cardNotionalCap(g: Game, baseCap: number): number {
-  const career = circles[g.circle]
+  const career = careerTierFor(g.stats.ability, g.reputation, Object.keys(g.contacts).length)
   return Math.round(baseCap * career.cardCapMul)
 }
 
@@ -226,7 +224,7 @@ export function applyCard(
     // ── 推（Push · 引入市场流动性体量衰减）──
     case 'hype': {
       const scale = cardLiquidityScale(g, id)
-      const flow = 0.03 * (1 + passiveAmount(g, 'press')) * scale * dir
+      const flow = 0.03 * (hasPassive(g, 'press') ? 1.25 : 1) * scale * dir
       addDaysEffect(g, key, id, 3, flow).direction = dir
       return `${a.name} 3日${dirLabel} ${Math.abs(flow * 100).toFixed(1)}%${scale < 0.99 ? `（大资金流动性系数 ${Math.round(scale * 100)}%）` : ''}`
     }
@@ -238,7 +236,7 @@ export function applyCard(
     }
     case 'ignite': {
       const scale = cardLiquidityScale(g, id)
-      const flow = 0.12 * (1 + passiveAmount(g, 'press')) * scale * dir
+      const flow = 0.12 * (hasPassive(g, 'press') ? 1.25 : 1) * scale * dir
       addDaysEffect(g, key, id, 5, flow).direction = dir
       return `${a.name} 5日${dirLabel} ${Math.abs(flow * 100).toFixed(1)}%`
     }
@@ -381,7 +379,7 @@ export function applyCard(
     case 'intro': {
       const unlockedId = unlockEligibleNpcByTiers(g, ['blue'])
       if (unlockedId) return `通过名片结识了 ${roster.find(n => n.id === unlockedId)?.name ?? ''}`
-      changeReputation(g, 5, '行动卡')
+      g.reputation = Math.min(100, g.reputation + 5)
       introduction(g, ['blue', 'purple'])
       return '暂无达门槛的蓝卡人脉，已转赠引荐来信与声望 +5'
     }

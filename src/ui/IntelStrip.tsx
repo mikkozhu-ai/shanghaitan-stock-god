@@ -55,10 +55,6 @@ export function IntelStrip({
         </div>
       )
     }
-    if (s.source === 'field' || s.source === 'calendar' || s.source === 'street') {
-      return <div key={s.id} className={'intel-strip-row'+flash}><b>{{field:'调研',calendar:'日历预告',street:'风声'}[s.source]}</b>
-        <span className="strip-text">{s.quote}</span><small>至 {signalDateLabel(s.until)}</small></div>
-    }
     const npc = s.sourceId ? npcById[s.sourceId] : undefined
     const dirCls = s.direction > 0 ? 'up' : s.direction < 0 ? 'down' : ''
     return (

@@ -1,4 +1,3 @@
-import { refreshDerivedStats } from '../src/sim/derivedStats'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { origins } from '../src/content/origins'
@@ -7,12 +6,11 @@ import { BARS_PER_DAY, TICKS } from '../src/sim/calendar'
 import { checkBondStories, maybeIssueCommission, progressCommissions, resolveBondMail } from '../src/sim/bonds'
 import { confirmStatement, nextDay, openNextSession, tickMarket } from '../src/sim/market'
 import { maxCards, type Game } from '../src/sim/model'
-import { interactNpc, strollPlace, venueAvailability } from '../src/sim/social'
+import { interactNpc, isNpcOnCooldown, strollPlace, venueAvailability } from '../src/sim/social'
 import { createGame, reduceGame } from '../src/sim/state'
-import { maxEnergy } from '../src/sim/stats'
+import { gain, maxEnergy } from '../src/sim/stats'
 import { loadArchive, recordGame, saveArchive, type StoragePort } from '../src/sim/storage'
-import { calendarFor } from '../src/sim/cityCalendar'
-import { scheduleOf } from '../src/sim/introductions'
+import { activeWeekendSpecial, districtFamiliarity, weekendSightingsForWeek, weekendSpecialsForWeek } from '../src/sim/weekend'
 import { ActionPanel } from '../src/ui/ActionPanel'
 import { IntelNet } from '../src/ui/IntelNet'
 import { Profile } from '../src/ui/Profile'
@@ -65,7 +63,6 @@ describe('T026 · 情报网 / 约见修复 / 每日精力 / 周末 / 属性门�
     expect(netHtml).toContain('快讯')
     expect(netHtml).toContain('账单')
 
-    g.phase='weekend'
     const strollHtml = renderToStaticMarkup(
       <StrollPanel g={g} send={() => {}} close={() => {}} />,
     )
@@ -73,12 +70,12 @@ describe('T026 · 情报网 / 约见修复 / 每日精力 / 周末 / 属性门�
     expect(strollHtml).not.toContain('sil-icon')
 
     const profileHtml = renderToStaticMarkup(
-      <Profile send={() => {}} g={g} close={() => {}} goStroll={() => {}} />,
+      <Profile g={g} close={() => {}} goStroll={() => {}} />,
     )
     expect(profileHtml).toContain('上海滩名录')
   })
 
-  it('2. 精力日供（交易日 +2 / 周末 +4）且月结不回满；电话次数受人情预算约束', () => {
+  it('2. 精力日供（交易日 +2 / 周末 +4）且月结不回满；每日用完精力策略每月可约见 ≥ 25 次', () => {
     const g = makeGame(19)
     // 先把初始精力扣至 0，推进到第 2 个交易日开盘，验证回复 +2
     g.energy = 0
@@ -118,15 +115,13 @@ describe('T026 · 情报网 / 约见修复 / 每日精力 / 周末 / 属性门�
     for (const n of roster.slice(0, 14)) gActive.contacts[n.id] = 2
     let meetings = 0
     let minigames = 0
-    const initialFavor = Object.keys(gActive.contacts).length
-    for (const id of Object.keys(gActive.contacts)) gActive.favor[id] = 1
     const weeklyCap = gActive.ktvLeft + gActive.tableLeft
     for (let w = 0; w < 4; w++) {
       for (let d = 0; d < 5; d++) {
         // 每天盘前尽量约见
         for (const id of Object.keys(gActive.contacts)) {
           if (gActive.energy < 1) break
-          if (gActive.favor[id] > 0) {
+          if (!isNpcOnCooldown(gActive, id)) {
             const before = gActive.signals.length
             interactNpc(gActive, id, 0)
             if (gActive.signals.length > before) meetings++
@@ -150,7 +145,7 @@ describe('T026 · 情报网 / 约见修复 / 每日精力 / 周末 / 属性门�
         }
         for (const id of Object.keys(gActive.contacts)) {
           if (gActive.energy < 1) break
-          if (gActive.favor[id] > 0) {
+          if (!isNpcOnCooldown(gActive, id)) {
             const before = gActive.signals.length
             interactNpc(gActive, id, 0)
             if (gActive.signals.length > before) meetings++
@@ -161,39 +156,33 @@ describe('T026 · 情报网 / 约见修复 / 每日精力 / 周末 / 属性门�
         confirmStatement(gActive)
       }
     }
-    expect(meetings).toBeGreaterThanOrEqual(initialFavor)
-    expect(meetings).toBeLessThanOrEqual(initialFavor + 2 * gActive.crew.length)
+    expect(meetings).toBeGreaterThanOrEqual(25)
     expect(minigames).toBeLessThanOrEqual(weeklyCap * 4)
   })
 
   it('3. 五维属性 25/50/75/100 门槛触发弹窗并生效', () => {
     const g = makeGame(41)
     // 背景 50 解锁私行晚宴门票
-    g.crew = ['r01','g01','b01']
-    Object.assign(g.contacts, { r01: 5, g01: 5, b01: 5 })
-    refreshDerivedStats(g)
+    g.stats.background = 48
+    gain(g, 'background', 3)
     expect(g.unlockedStatTiers).toContain('bg_50')
     expect(g.statUnlockBanner?.threshold).toBe(50)
-    g.phase='breakToNight'
-    expect(venueAvailability(g,venueById.privateBanquet).available).toBe(false)
-    g.circle=1
     expect(venueAvailability(g, venueById.privateBanquet).available).toBe(true)
 
     // 财力 75 手牌上限 +1
     expect(maxCards(g)).toBe(3)
-    g.cash = 20_000_000
-    refreshDerivedStats(g)
+    g.stats.wealth = 74
+    gain(g, 'wealth', 2)
     expect(maxCards(g)).toBe(4)
 
     // 魅力 50 一次约见可聊两个不同话题
     g.stats.charm = 50
-    g.favor.n03 = 4
     g.contacts.n03 = 2
     g.energy = maxEnergy(g)
     interactNpc(g, 'n03', 0)
-    expect(g.favor.n03).toBe(3)
+    expect(isNpcOnCooldown(g, 'n03')).toBe(false)
     interactNpc(g, 'n03', 1)
-    expect(g.favor.n03).toBe(2)
+    expect(isNpcOnCooldown(g, 'n03')).toBe(true)
   })
 
   it('4. 羁绊剧情触发与选项结算、委托派发/完成/到期清理', () => {
@@ -249,30 +238,39 @@ describe('T026 · 情报网 / 约见修复 / 每日精力 / 周末 / 属性门�
     expect((g.commissions ?? []).length).toBeGreaterThanOrEqual(1)
   })
 
-  it('5. 城市日历每周刷新并可读档，出没固定，场所看圈层开放', () => {
+  it('5. 周末特色每周刷新且存读档结果完全不变；城区熟络度 5 次解锁隐藏场所；首访必遇城市事件', () => {
     const g = makeGame(67)
     // 推进至第 1 周周末
     while (g.phase !== 'weekend') {
       if (g.closed) openNextSession(g)
       else tickMarket(g)
     }
-    const wk0=calendarFor(g.seed,g.week), sight0=scheduleOf(g,'n02')
-    expect(wk0).not.toEqual(calendarFor(g.seed,g.week+1))
+    const wk0 = weekendSpecialsForWeek(g.seed, g.week)
+    const wk1 = weekendSpecialsForWeek(g.seed, g.week + 1)
+    const sight0 = weekendSightingsForWeek(g)
+    expect(activeWeekendSpecial(g, 'bund')).toEqual(wk0.bund)
+    expect(Object.keys(wk0)).toHaveLength(6)
+    expect(Object.values(wk0).map(s => s.id)).not.toEqual(Object.values(wk1).map(s => s.id))
+    expect(sight0.length).toBe(2)
+
+    // 存读档后周末阶段与特色完全一致
     const store = memoryStore()
     saveArchive(store, recordGame({ game: null, history: [], crt: false }, g))
     const loaded = loadArchive(store).game!
     expect(loaded).not.toBeNull()
     expect(loaded.phase).toBe('weekend')
-    expect(calendarFor(loaded.seed,loaded.week)).toEqual(wk0)
-    expect(scheduleOf(loaded,'n02')).toEqual(sight0)
+    expect(activeWeekendSpecial(loaded, 'bund')).toEqual(wk0.bund)
+    expect(weekendSightingsForWeek(loaded).map(s => s.npc.id)).toEqual(sight0.map(s => s.npc.id))
+
+    // 首访场所必触发城市事件 + 熟络度 5 次解锁隐藏场所
     loaded.energy = maxEnergy(loaded)
     loaded.pendingCityEvent = null
     strollPlace(loaded, 'lujiazui', 'coffee')
+    expect(loaded.pendingCityEvent).not.toBeNull()
     expect(loaded.visitedVenues).toContain('coffee')
 
     loaded.districtVisits!.lujiazui = 5
-    expect(venueAvailability(loaded,venueById.ifcSkyLounge).available).toBe(false)
-    loaded.circle=2
+    expect(districtFamiliarity(loaded, 'lujiazui').hasHiddenVenue).toBe(true)
     loaded.pendingCityEvent = null
     loaded.energy = maxEnergy(loaded)
     strollPlace(loaded, 'lujiazui', 'ifcSkyLounge')

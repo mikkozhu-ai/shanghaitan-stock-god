@@ -1,18 +1,13 @@
-import { quietLife } from '../lifeLine'
-import { approach, approachChance, scheduleOf } from '../introductions'
-import { stopTick } from '../outingClock'
-import { startingStats, wealthFor, backgroundParts } from '../derivedStats'
-import { xpCost } from '../training'
 import { describe, expect, it } from 'vitest'
 import { assets, sectors } from '../../content/assets'
 import { cards, type ItemId } from '../../content/cards'
 import { roster, npcById } from '../../content/roster'
 import { origins, type OriginId } from '../../content/origins'
-import { equipment, legacyPlaceToDistrict, places, statKeys } from '../../content/places'
+import { equipment, legacyPlaceToDistrict, places, services, statKeys } from '../../content/places'
 import { macroTemplates, industryTemplates, companyTemplates } from '../../content/worldEvents'
 import { createGame, reduceGame } from '../state'
 import { BARS_PER_DAY, TICKS, MAX_CARDS, assetById, type Game } from '../model'
-import { maxEnergy, train, eligible, commission, swapCost, financeFactor, salaryMultiplier } from '../stats'
+import { maxEnergy, train, eligible, commission, swapCost, financeFactor, encounterChance, salaryMultiplier } from '../stats'
 import { strollPlace, interactNpc, visitCompany } from '../social'
 import { readMail, replyMail, unlock } from '../mail'
 import { eventsAt, eventDrift } from '../worldEvents'
@@ -27,7 +22,7 @@ import { loadArchive, recordGame, saveArchive, SAVE_KEY } from '../storage'
 const game = (seed = 41, origin: OriginId = 'coder') => createGame({ name: '阿申', age: 25, origin, avatar: 'coder_m' }, seed)
 function use(g: Game, card: ItemId, id = 'cn1', direction: 1 | -1 = 1) { g.inventory.push(card); useItem(g, g.inventory.length - 1, id, direction) }
 function ticks(g: Game, count: number) {
-  for (let i = 0; i < count; i++) { quietLife(g); tickMarket(g); if (g.pendingStatement) confirmStatement(g); else openNextDay(g) }
+  for (let i = 0; i < count; i++) { tickMarket(g); if (g.pendingStatement) confirmStatement(g); else openNextDay(g) }
 }
 function store() {
   const m = new Map<string, string>()
@@ -87,7 +82,7 @@ describe('内容与关系完整性', () => {
     if (origin === 'retiree') expect([minAge,maxAge,defaultAge]).toEqual([55,70,62])
     if (origin === 'prodigy') expect([minAge,maxAge,defaultAge]).toEqual([14,18,16])
     expect(resume(g).person).toEqual(g.person)
-    expect(g.stats).toEqual(startingStats(origin))
+    expect(g.stats).toEqual(origins[origin].stats)
     expect(Object.keys(g.contacts)).toEqual(origins[origin].contacts)
     expect(origins[origin].contacts.every(id => npcById[id].tier === 'normal')).toBe(true)
     expect(g.inbox.filter(m => m.category === 'npc' && m.choices)).toHaveLength(2)
@@ -96,17 +91,16 @@ describe('内容与关系完整性', () => {
   it('经验跨级累积，满级不再存留经验', () => {
     const g = game()
     train(g, { ability: 9 }); expect(g.stats.ability).toBe(42)
-    train(g, { ability: xpCost(42) * 3 - 6 }); expect([g.stats.ability, g.xp.ability]).toEqual([45, 3])
-    g.gatesPassed.push('ability50', 'ability75', 'ability100')
-    train(g, { ability: 50000 }); expect([g.stats.ability, g.xp.ability]).toEqual([100, 0])
+    train(g, { ability: 24 }); expect([g.stats.ability, g.xp.ability]).toEqual([45, 3])
+    train(g, { ability: 5000 }); expect([g.stats.ability, g.xp.ability]).toEqual([100, 0])
     expect(origins.coder.stats.ability).toBe(42)
   })
-  it('五维联动费用、精力与搭话', () => {
-    const g = game(), before = [commission(g), swapCost(g), financeFactor(g), maxEnergy(g), approachChance(g,npcById.n01)]
+  it('五维联动费用、精力与偶遇', () => {
+    const g = game(), before = [commission(g), swapCost(g), financeFactor(g), maxEnergy(g), encounterChance(g)]
     for (const k of statKeys) g.stats[k] = 100
     expect(commission(g)).toBeLessThan(before[0]); expect(swapCost(g)).toBeLessThan(before[1])
     expect(financeFactor(g)).toBeLessThan(before[2]); expect(maxEnergy(g)).toBeGreaterThan(before[3])
-    expect(approachChance(g,npcById.n01)).toBeGreaterThan(before[4])
+    expect(encounterChance(g)).toBeGreaterThan(before[4])
   })
   it('红卡同时检查身价与五维，固收承销人记忆历史持仓', () => {
     const g = game(); g.cash = 4e7
@@ -122,56 +116,48 @@ describe('逛逛、调研与往来邮件', () => {
     expect(equipment).toHaveLength(12)
     for (const e of equipment) {
       const g = game(), before = { ...g.stats }
-      g.phase = 'weekend'; g.circle = 1
       strollPlace(g, 'mall', e.id)
       expect(g.equipment).toEqual([e.id])
-      for (const k of ['ability','charm','vitality'] as const) expect(g.stats[k]).toBe(before[k])
-      expect(g.stats.wealth).toBe(wealthFor(netWorth(g)))
-      expect(g.stats.background).toBe(Math.floor(Object.values(backgroundParts(g)).reduce((a,b) => a + b)))
+      for (const k of statKeys) expect(g.stats[k]).toBe(before[k] + (e.bonus[k] ?? 0))
       expect(g.ledger.equipment).toBe(origins.coder.cash - g.cash)
       const cash = g.cash; strollPlace(g, 'mall', e.id); expect(g.cash).toBe(cash)
     }
   })
   it('精力或现金不足、无效活动均不扣款也不推进随机流；休整场所定量恢复精力', () => {
     const g = game(), rng = g.rng
-    g.phase = 'weekend'; g.circle = 1
     strollPlace(g, 'bund', 'nonexistent'); g.cash = 0; strollPlace(g, 'lujiazui', 'cfaNight')
     g.cash = 90000; g.energy = 0; strollPlace(g, 'qiantan', 'training')
     expect([g.cash, g.rng, g.ledger.services]).toEqual([90000, rng, 0])
-    strollPlace(g, 'qiantan', 'privateCuisine'); expect(g.energy).toBe(2)
+    strollPlace(g, 'qiantan', 'privateCuisine'); expect(g.energy).toBe(3)
   })
-  it.each(places)('$name 可在出没点搭话认识本城区新人并发欢迎函', place => {
+  it.each(places)('$name 可通过一次合法场所偶遇本城区新人并发欢迎函', place => {
     const g = game(), old = new Set(Object.keys(g.contacts))
-    const n = roster.find(n=>n.district===place.name && !old.has(n.id) && ['normal','blue'].includes(n.tier) && eligible(g,n))!
-    const s = scheduleOf(g,n.id)[2]
-    g.rng=7; g.circle=1; g.phase='weekend'; g.tick=stopTick(0,s)
-    approach(g,s.venueId,n.id)
+    const activity = services.find(s => s.districtId === place.id && s.kind !== 'shop' && !s.nightOnly && !s.require && !s.limit)!
+    for (let i = 0; i < 60 && Object.keys(g.contacts).length === old.size; i++) {
+      g.energy = maxEnergy(g); g.pendingCityEvent = null; strollPlace(g, place.id, activity.id)
+    }
     const id = Object.keys(g.contacts).find(id => !old.has(id))!
     expect(npcById[id].district).toBe(place.name)
     expect(g.inbox.some(m => m.npcId === id && m.choices?.length)).toBe(true)
   })
-  it('公司和人物须先解锁。问情报花人情并生成圈内情报', () => {
+  it('公司和人物须先解锁。两种互动都增长属性并生成圈内情报', () => {
     const g = game(), energy = g.energy, prevSignals = g.signals.length
     visitCompany(g, 'fi8'); interactNpc(g, 'b02', 0)
     expect(g.signals.length).toBe(prevSignals); expect(g.energy).toBe(energy)
-    const stop = scheduleOf(g,'b02')[2]
-    g.rng=7; g.circle=1; g.phase='weekend'; g.tick=stopTick(0,stop)
-    approach(g,stop.venueId,'b02')
+    for (let i = 0; i < 200 && !g.contacts.b02; i++) { g.energy = maxEnergy(g); g.pendingCityEvent = null; strollPlace(g, 'lujiazui', 'coffee') }
     expect(g.contacts.b02).toBe(1)
     const ability = g.stats.ability
     interactNpc(g, 'b02', 0, 'fi8')
-    expect(g.stats.ability).toBe(ability); expect(g.contacts.b02).toBe(1)
+    expect(g.stats.ability).toBeGreaterThan(ability); expect(g.contacts.b02).toBeGreaterThanOrEqual(2)
     const sig = g.signals.at(-1)!
     expect(sig.source).toBe('npc'); expect(sig.sourceId).toBe('b02'); expect(sig.assetId).toBe('fi8')
-    // 人情用完无法继续询问
-    g.favor.b02 = 0
+    // 同一周内冷却阻止重复约见
     const countAfterFirst = g.signals.length
     interactNpc(g, 'b02', 0, 'fi8')
     expect(g.signals.length).toBe(countAfterFirst)
-    // 重新获得人情后可通过公司入口询问
+    // 下周重置冷却，Lv.2 可打听风声
     ticks(g, TICKS)
     g.energy = maxEnergy(g)
-    g.favor.b02 = 1
     const countBeforeVisit = g.signals.length
     visitCompany(g, 'fi8', 0)
     expect(g.signals.length).toBe(countBeforeVisit + 1)
@@ -411,20 +397,18 @@ describe('行动卡结算', () => {
 describe('月末与存档边界', () => {
   it('账单收支逐项对账，已发生的转账不重复扣收，点击确认才归档', () => {
     let g = game(); const starting = g.cash
-    g.phase='breakToNight'; g.circle=1
     use(g, 'rebate'); strollPlace(g, 'mall', 'suit'); g.pendingCityEvent = null; strollPlace(g, 'school', 'creditLab'); g.pendingCityEvent = null
-    g.phase='trading'
     trade(g, 'cn1', 'long', 2, .25); const position = g.positions.cn1
     tickMarket(g); const realized = (g.quotes.cn1.price - position.entry) * position.qty; closePosition(g, 'cn1')
     const fees = g.ledger.fees, gear = g.ledger.equipment
     nextMonth(g)
     const b = g.pendingStatement!, sum = (o: Record<string, number>) => Object.values(o).reduce((v, n) => v + n, 0)
-    expect(b.income).toEqual({ allowance: 0, salary: Math.round(origins.coder.income * salaryMultiplier(g.stats.ability, 0)), rent: 0, dividend: 0, coupon: 0, trading: realized, incidental: 20000 })
-    expect(b.expenses).toMatchObject({ living: origins.coder.living, housing: origins.coder.rent, mortgage: 0, services: Math.round(1800 * (1 - 15 * .0025)), equipment: gear, poker: 0, fees })
+    expect(b.income).toEqual({ salary: Math.round(origins.coder.income * salaryMultiplier(g.stats.ability, 0)), rent: 0, dividend: 0, coupon: 0, trading: realized, incidental: 20000 })
+    expect(b.expenses).toMatchObject({ living: origins.coder.living, housing: origins.coder.rent, mortgage: 0, services: Math.round(1800 * (1 - 17 * .0025)), equipment: gear, poker: 0, fees })
     expect(b.expenses.interest).toBeGreaterThan(0)
     expect(b.netCashFlow).toBeCloseTo(sum(b.income) - sum(b.expenses)); expect(g.cash - starting).toBeCloseTo(b.netCashFlow)
     expect(b.netWorthChange).toBeCloseTo(netWorth(g) - g.startingWorth)
-    for (const k of statKeys) expect(b.statGrowth[k]).toBe(g.stats[k] - startingStats('coder')[k])
+    for (const k of statKeys) expect(b.statGrowth[k]).toBe(g.stats[k] - origins.coder.stats[k])
     expect(g.bills).toHaveLength(0); expect(reduceGame(g, { type: 'tick' })).toBe(g)
     g = resume(g); confirmStatement(g); confirmStatement(g)
     expect(g.week).toBe(4); expect(g.bills).toEqual([b]); expect(g.inbox.filter(m => m.category === 'bill').map(m => m.statement)).toEqual([b])

@@ -1,11 +1,8 @@
-import { changeFavor, recordRelationship } from './relationships'
-import { socialRules } from '../content/social'
-import { changeReputation, refreshDerivedStats } from './derivedStats'
 import { assets } from '../content/assets'
 import { findBondStory } from '../content/bonds'
 import { cards } from '../content/cards'
 import { commissionById, commissionTemplates } from '../content/commissions'
-import { equipment, type DistrictId } from '../content/places'
+import { equipmentSets, type DistrictId } from '../content/places'
 import { npcById } from '../content/roster'
 import { TICKS } from './calendar'
 import { applyRumorFilter, rumorHash } from './intel/rumor'
@@ -14,7 +11,7 @@ import { exactReturn, nonZeroStrength, tierArrows } from './intel/truth'
 import { sendMail } from './mail'
 import { clock, maxCards, report, type ActiveCommission, type Game, type MailItem } from './model'
 import { sequence } from './rng'
-import { train } from './stats'
+import { hasEquipmentSet, train } from './stats'
 import { netWorth } from './trading'
 
 /** T026 §4.3：人物亲密达到 Lv.2/3/4/5 时发送羁绊剧情来信 */
@@ -48,8 +45,7 @@ export function checkBondStories(g: Game, npcId: string) {
 
 /** 处理羁绊剧情来信的选项回复 */
 export function resolveBondMail(g: Game, mail: MailItem, choiceId: string): boolean {
-  const i = g.inbox.findIndex(m => m.id === mail.id)
-  if (i < 0 || g.inbox[i].reply || !mail.bondStoryKey) return false
+  if (!mail.bondStoryKey) return false
   const [npcId, rawLv] = mail.bondStoryKey.split(':')
   const story = findBondStory(npcId, Number(rawLv))
   const choice = story?.choices.find(c => c.id === choiceId)
@@ -59,7 +55,8 @@ export function resolveBondMail(g: Game, mail: MailItem, choiceId: string): bool
     report(g, '现金不足，暂无法选择该项')
     return false
   }
-  g.inbox[i] = { ...mail, reply: choice.id, read: true }
+  mail.reply = choice.id
+  mail.read = true
   if (choice.cashDelta) {
     g.cash += choice.cashDelta
     if (choice.cashDelta > 0) g.ledger.incidental += choice.cashDelta
@@ -68,11 +65,16 @@ export function resolveBondMail(g: Game, mail: MailItem, choiceId: string): bool
   if (choice.stat && choice.statXp) {
     train(g, { [choice.stat]: choice.statXp })
   }
-  if (choice.reputation) {
-    changeReputation(g, choice.reputation, '羁绊来信')
+  if (choice.stats && Object.keys(choice.stats).length > 0) {
+    train(g, choice.stats)
   }
-  if (choice.favor) changeFavor(g, npcId, choice.favor)
-  refreshDerivedStats(g)
+  if (choice.reputation) {
+    g.reputation = Math.min(100, g.reputation + choice.reputation)
+  }
+  if (choice.intimacy && g.contacts[npcId]) {
+    g.contacts[npcId] = Math.min(5, g.contacts[npcId] + choice.intimacy)
+    checkBondStories(g, npcId)
+  }
   if (choice.flag) {
     g.storyFlags ??= {}
     g.storyFlags[choice.flag] = true
@@ -91,13 +93,11 @@ export function maybeIssueCommission(g: Game): ActiveCommission | null {
   )
   if (!candidates.length) return null
   const rng = sequence((g.seed ^ Math.imul(g.week + 5, 0x517cc1b7) ^ Math.imul(g.commissions.length + 1, 0x27d4eb2d)) >>> 0)
-  const chance = g.commissions.length === 0 ? socialRules.issueChance.empty : socialRules.issueChance.active
+  // 每周约 35% 概率（若当前 0 个委托则 70% 概率）发出一个新委托
+  const chance = g.commissions.length === 0 ? 0.7 : 0.35
   if (rng.next() > chance) return null
 
-  const priority = (id: string) => g.contacts[id] === 2 && !g.relations[id]?.commission ? 0 : g.crew.includes(id) ? 1 : 2
-  const best = Math.min(...candidates.map(c => priority(c.npcId)))
-  const group = candidates.filter(c => priority(c.npcId) === best)
-  const tpl = group[Math.floor(rng.next() * group.length)]
+  const tpl = candidates[Math.floor(rng.next() * candidates.length)]
   const comm: ActiveCommission = {
     id: `c_${g.week}_${tpl.id}`,
     templateId: tpl.id,
@@ -160,9 +160,11 @@ function completeCommission(g: Game, comm: ActiveCommission) {
     g.rentDiscountMonths = (g.rentDiscountMonths ?? 0) + r.rentCutMonths
     g.rentDiscountAmount = r.rentCutAmount
   }
-  changeFavor(g, comm.npcId, socialRules.commissionGain + (r.favor ?? 0))
-  recordRelationship(g, comm.npcId, 'commission')
-  changeReputation(g, (r.reputation ?? 0) + Number(g.outing.worn.accessory === 'pen'), '委托完成')
+  if (r.intimacy && g.contacts[comm.npcId]) {
+    g.contacts[comm.npcId] = Math.min(5, g.contacts[comm.npcId] + r.intimacy)
+    checkBondStories(g, comm.npcId)
+  }
+  if (r.reputation) g.reputation = Math.min(100, g.reputation + r.reputation)
   if (r.cardTier) {
     const pool = cards.filter(c => c.tier === r.cardTier)
     const pick = pool[rumorHash(g.seed, comm.id, g.week, 'card', 'reward') % pool.length]
@@ -175,7 +177,6 @@ function completeCommission(g: Game, comm: ActiveCommission) {
   if (r.rumorCategory) grantCommissionRumor(g, comm.npcId, r.rumorCategory)
 
   g.completedCommissions = (g.completedCommissions ?? 0) + 1
-  refreshDerivedStats(g)
   const n = npcById[comm.npcId]
   sendMail(g, {
     category: 'npc',
@@ -211,7 +212,7 @@ export function progressCommissions(g: Game, ev: CommissionEvent) {
       done = true
     } else if (tpl.kind === 'holdAssetValue' && tpl.assetId) {
       const pos = g.positions[tpl.assetId]
-      const val = (pos?.qty ?? Number(!!g.homes[tpl.assetId])) * (g.quotes[tpl.assetId]?.price ?? 0)
+      const val = pos ? pos.qty * (g.quotes[tpl.assetId]?.price ?? 0) : 0
       if (val >= (tpl.targetAmount ?? 30_000)) {
         comm.progress = 1
         done = true
@@ -252,8 +253,9 @@ export function checkAchievements(g: Game) {
   if ((g.completedCommissions ?? 0) >= 5) grantAchievement(g, 'ach_commission_5')
   if (g.collection.length >= 10) grantAchievement(g, 'ach_cards_10')
   if (g.collection.length >= 30) grantAchievement(g, 'ach_cards_30')
-  if (Object.values(g.outing.worn).length === 3) grantAchievement(g, 'ach_set_1')
-  if (g.equipment.length === equipment.length) grantAchievement(g, 'ach_set_4')
+  const completeSets = equipmentSets.filter(s => hasEquipmentSet(g, s.id)).length
+  if (completeSets >= 1) grantAchievement(g, 'ach_set_1')
+  if (completeSets >= 4) grantAchievement(g, 'ach_set_4')
   if (Object.values(g.districtVisits ?? {}).some(v => v >= 5)) grantAchievement(g, 'ach_familiar_1')
   if ((g.seenCityEvents?.length ?? 0) >= 5) grantAchievement(g, 'ach_city_5')
   if (Object.values(g.stats).some(v => v >= 50)) grantAchievement(g, 'ach_stat_50')

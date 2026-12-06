@@ -7,7 +7,7 @@
 .sheet.px-frame {padding:.65rem; color:var(--ink)}
 .sheet.px-frame::backdrop {background:#000000b3}
 .sheet.px-frame .sheet-head {background:var(--bg-2); border-bottom:1px solid var(--gold-lo); padding:.75rem 1rem}
-.sheet.px-frame .sheet-head h2 {font:2rem/1 var(--px); letter-spacing:0; color:var(--gold); padding:0; border:0}
+.sheet.px-frame .sheet-head h2 {font:2rem/1 var(--px); letter-spacing:0; color:var(--gold-hi); padding:0; border:0}
 .sheet-head button {padding:.4rem}
 
 .px-raised,.terminal :where(button:not(.playing-card,.quote,.reward-option),summary) {
@@ -19,5 +19,4 @@
   box-shadow:inset 2px 2px 0 color-mix(in srgb,var(--c),#000 40%);
 }
 .px-inset {background:var(--bg-0);box-shadow:inset 2px 2px 0 #000,inset -1px -1px 0 var(--line)}
-.mg-stage.px-frame { border-image: url('/art/ui/frame-gold.png') 16 / var(--frame-width, 16px) / 0 stretch; }
 @media(max-height:520px){.px-frame {--frame-width:8px}}

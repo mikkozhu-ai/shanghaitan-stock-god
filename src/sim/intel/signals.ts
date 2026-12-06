@@ -1,5 +1,3 @@
-import { outingRules } from '../../content/outing'
-import { changeFavor, relationship } from '../relationships'
 import { intelTuning } from '../../content/intelTuning'
 import { npcById } from '../../content/roster'
 import { BARS_PER_SESSION, calendarAt, TICKS } from '../calendar'
@@ -22,11 +20,9 @@ export function trimSignals(g: Game, time = clock(g)) {
     if (s.until > time && s.result === undefined) active.push(s)
     else expired.push(s)
   }
-  const excess = active.length - intelTuning.maxActiveSignals
-  // 已据此开仓的情报必须保留到复盘，包括到期前已平仓的交易。
-  const keptActive = excess <= 0 ? active : active.filter((s, index) =>
-    index >= excess || s.source === 'field' || s.source === 'calendar' || s.attributedProfit !== undefined ||
-    g.positions[s.assetId]?.signalId === s.id || g.homes[s.assetId]?.signalId === s.id)
+  const keptActive = active.length > intelTuning.maxActiveSignals
+    ? active.slice(active.length - intelTuning.maxActiveSignals)
+    : active
   const keptExpired = expired.length > intelTuning.maxExpiredSignals
     ? expired.slice(expired.length - intelTuning.maxExpiredSignals)
     : expired
@@ -120,11 +116,7 @@ export function settleSignals(g: Game, time: number) {
       s.playerPnl = Math.round(diff * s.trackedQty)
     }
 
-    if (s.source === 'field') {
-      s.result = s.reading === outingRules.readingCuts.filter(c => actual >= c).length ? 'hit' : 'miss'
-      continue
-    }
-    if (s.source === 'calendar' || s.source === 'news' || s.source === 'report') {
+    if (s.source === 'news' || s.source === 'report') {
       s.result = 'hit'
       continue
     }
@@ -145,14 +137,8 @@ export function settleSignals(g: Game, time: number) {
       if (result === 'hit') {
         rec.hit++
         rec.total++
-        const p = g.positions[s.assetId]
-        const h = g.homes[s.assetId]
-        const homeProfit = h?.signalId === s.id ? q.price - h.basis - (h.openingFees ?? 0) : 0
-        const openProfit = p?.signalId === s.id ? (q.price - p.entry) * p.qty * s.direction - p.openingFees : homeProfit
-        const month = Math.floor(g.week / 4)
-        if (g.contacts[npcId] && (s.attributedProfit ?? 0) + openProfit > 0 && relationship(g, npcId).signalMonth !== month) {
-          changeFavor(g, npcId, 1)
-          relationship(g, npcId).signalMonth = month
+        if (g.contacts[npcId]) {
+          g.contacts[npcId] = Math.min(intelTuning.maxIntimacy, g.contacts[npcId] + intelTuning.hitIntimacyBonus)
         }
       } else if (result === 'miss') {
         rec.total++

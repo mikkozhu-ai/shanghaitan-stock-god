@@ -1,4 +1,3 @@
-import { checkOutingScreens } from '../../../tests/outingUi'
 import { browserPath, withBrowser } from '../../../tests/uiBrowser'
 import { writeFile } from 'node:fs/promises'
 import { renderToStaticMarkup as render } from 'react-dom/server'
@@ -16,9 +15,6 @@ import { Entry } from '../Entry'
 import { Ending } from '../Files'
 import { RewardReveal } from '../RewardReveal'
 import { TopBar,RightMarketGrid,LeftTradingDesk,BottomLordDock } from '../Workspace'
-import { OutingSummary } from '../OutingSummary'
-import { approachChance, scheduleOf } from '../../sim/introductions'
-import { stopTick } from '../../sim/outingClock'
 import { Actions,Stroll } from '../SocialPanels'
 import { MailReader, Mailbox } from '../Mailbox'
 import { Profile } from '../Profile'
@@ -117,24 +113,15 @@ describe('暗金热力矩阵工作区',()=>{
     expect(html).not.toContain('aria-label="牌局"')
     expect(html.match(/data-slot="/g)).toHaveLength(3)
   })
-  it('逛逛可在盘中规划日历、调研、城区行程',()=>{
+  it('逛逛含今晚去哪玩、约见、情报网与五维档案',()=>{
     const g=game(),props={g,send:noop,close:noop,goStroll:noop}
     const views=[
-      [render(<Stroll {...props}/>),'城市日历','实地调研','收盘后可出门','陆家嘴','前滩','金融咖啡圆桌','开户队伍'],
-      [render(<Actions {...props}/>),'行动','小周'],
+      [render(<Stroll {...props}/>),'今晚去哪玩','商K','牌局','陆家嘴','前滩','金融咖啡圆桌','此区人物'],
+      [render(<Actions {...props}/>),'约见','小周'],
       [render(<Mailbox {...props} locate={noop}/>),'市场与事件','人物往来','月度账单'],
-      [render(<Profile {...props}/>),'上海滩名录','我']
+      [render(<Profile {...props}/>),'上海滩名录','主角档案']
     ]
     for(const [html,...labels] of views){clean(html);for(const s of labels)expect(html).toContain(s)}
-  })
-  it('外出小结里的陌生人隐名，搭话概率按5%取整',()=>{
-    const g=game(), target=roster.find(n=>n.id==='n02')!, stop=scheduleOf(g,target.id)[0]
-    g.phase=stop.slot==='dawn'?'breakToDay':'breakToNight'; g.closed=true; g.tick=stopTick(0,stop); g.circle=1
-    const summary=()=>render(<OutingSummary g={g} send={noop} place={stop.venueId} close={noop}/>)
-    expect(summary()).toContain('一位陌生人 · 普卡')
-    expect(summary()).not.toContain(target.name)
-    expect(summary()).toContain('搭话 · 1⚡ · 约 '+Math.round(approachChance(g,target)*20)*5+'%')
-    g.contacts[target.id]=1; expect(summary()).toContain(target.name)
   })
   it('手牌替换按品质返还现金、推类卡显示双向推涨打压按钮',()=>{
     const g=game()
@@ -182,11 +169,9 @@ it('低精力行动栏按实际消耗标红，交易台直接下单',()=>{
 })
 
 it('进行中商K会话存档与读档保持种子与陪侍一致',()=>{
-  const base=game(); base.phase='breakToNight'; base.closed=true; base.tick=15
-  const g=reduceGame(base,{type:'START_MINIGAME',kind:'ktv',tier:'normal'})
+  const g=reduceGame(game(),{type:'START_MINIGAME',kind:'ktv',tier:'normal'})
   const disk={version:2,...recordGame(loadArchive(),g)}
   const restored=loadArchive({getItem:k=>k===SAVE_KEY?JSON.stringify(disk):null,setItem:noop,removeItem:noop}).game!
-  expect(g.activeMinigame?.kind).toBe('ktv')
   expect(restored.activeMinigame).toEqual(g.activeMinigame)
   expect([restored.ktvLeft,restored.energy]).toEqual([g.ktvLeft,g.energy])
 })
@@ -265,10 +250,9 @@ it.skipIf(!browserPath)('实机切换面板、定位未读、显示消费反馈�
     await page.click(dock('情报网'))
     await page.wait("!document.querySelector('.panel-shell')")
     await page.click(dock('逛逛'))
-    expect(await page.evaluate("document.querySelectorAll('.venue-card:enabled,.field-directions button:enabled').length")).toBe(0)
+    await page.click('.venue-card:enabled')
+    await page.wait("document.querySelector('.panel-toast')?.textContent.includes('花费')")
     expect(await page.evaluate("document.querySelector('.paused-label').textContent")).toBe('Ⅱ 行情暂停中')
-    fixture.phase='breakToNight'; fixture.tick=15; fixture.closed=true
-    await resume(fixture)
     const snap=async(name:string,width:number)=>{
       const prefix = process.env.SHGS_T027_REVIEW ? 't027-' : process.env.SHGS_T026_REVIEW ? 't026-after-' : process.env.SHGS_T024_REVIEW ? 't024-' : process.env.SHGS_UI_REVIEW ? 't022-' : ''
       if(!prefix)return
@@ -277,68 +261,23 @@ it.skipIf(!browserPath)('实机切换面板、定位未读、显示消费反馈�
       await writeFile('docs/ui-review/'+prefix+name+'-'+width+'.png',Buffer.from(shot.data,'base64'))
     }
     await page.click(dock('逛逛'))
-    await checkOutingScreens(page)
-    await resume(fixture)
-    await page.click(dock('逛逛'))
-    await page.click('[data-venue=cfaNight]')
-    await page.wait("document.querySelector('dialog[aria-label=外出小结]')?.textContent.includes('经验')")
-    for (const [width,height] of [[844,390],[1280,720]]) {
-      await page.command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
-      expect(await page.evaluate("(()=>{const r=document.querySelector('dialog[open]').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()")).toBe(true)
-    }
-    if (await page.evaluate("!!document.querySelector('.city-choice-btn')")) await page.click('.city-choice-btn:enabled')
-    await page.click('dialog[aria-label=外出小结] [aria-label=关闭]')
-    await page.click(dock('逛逛'))
     await page.wait("!document.querySelector('.panel-shell')")
+    // 若逛逛触发了城市事件，等待对话框渲染后正常处理完毕再继续主流程
+    if (await page.evaluate("!!JSON.parse(localStorage.getItem('shanghaitan-v2-core'))?.game?.pendingCityEvent")) {
+      await page.wait("!!document.querySelector('.city-choice-btn')")
+      if (process.env.SHGS_T024_REVIEW) await snap('city-event', 1280)
+      await page.click('.city-choice-btn')
+      await page.wait("!document.querySelector('.city-choice-btn')")
+    }
     if(process.env.SHGS_UI_REVIEW||process.env.SHGS_T024_REVIEW||process.env.SHGS_T026_REVIEW||process.env.SHGS_T027_REVIEW)await page.wait("!document.querySelector('.toast')")
     for(const [width,height] of [[1280,720],[844,390]]){
       await page.command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
       expect(await page.evaluate("Math.round(document.querySelector('.dock').getBoundingClientRect().height)")).toBeLessThanOrEqual(width===1280?84:56)
       await snap('main',width)
-      for(const [id,name,aria] of [['action','行动','行动'],['mail','情报网','情报网'],['profile','人物','人物'],['stroll','逛逛','逛逛']]){
+      for(const [id,name,aria] of [['action','行动','约见'],['mail','情报网','情报网'],['profile','人物','人物'],['stroll','逛逛','逛逛']]){
         await page.click(dock(name))
         await page.wait("document.querySelector('.panel-shell[aria-label="+aria+"]')")
         await page.wait("document.querySelector('.panel-shell').getBoundingClientRect().bottom<=document.querySelector('.dock').getBoundingClientRect().top")
-        if (id === 'profile') {
-          const fit = await page.evaluate(`(() => {
-            const shell = document.querySelector('.profile .panel-shell')
-            const targets = shell.querySelectorAll('.growth-detail, .career-next-note, .stat-expand-btn')
-            return { count: targets.length, fits: [...targets].every(el => {
-              el.scrollIntoView({ block: 'nearest' })
-              const r = el.getBoundingClientRect(), box = shell.getBoundingClientRect()
-              const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-              return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom
-                && el.contains(hit) && el.scrollWidth <= el.clientWidth + 1
-            }) }
-          })()`) as { count: number; fits: boolean }
-          expect(fit, String(width)).toEqual({ count: 11, fits: true })
-        }
-        if(id==='stroll') expect(await page.evaluate(`(() => {
-          const el=document.querySelector('.stroll-body'), list=el.querySelector('.outing-list'), scroll=list.querySelector('.outing-scroll')
-          return el.scrollWidth<=el.clientWidth+1 && list.scrollHeight<=list.clientHeight+1 && scroll.getBoundingClientRect().bottom<=document.querySelector('.dock').getBoundingClientRect().top
-        })()`),String(width)).toBe(true)
-        if(id==='action') expect(await page.evaluate(`[...document.querySelectorAll('.topic-grid button,.social-actions button')].every(b=>{
-          const r=b.getBoundingClientRect(), shell=document.querySelector('.panel-shell').getBoundingClientRect()
-          return r.top>=shell.top && r.bottom<=shell.bottom && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-        })`),String(width)).toBe(true)
-        if (id === 'profile' || id === 'action') {
-          const layout = await page.evaluate(`(() => {
-            const body = document.querySelector('.panel-body'), shell = body.parentElement.getBoundingClientRect()
-            const seats = [...body.querySelectorAll('.crew-seats button')]
-            const overflow = body.scrollWidth > body.clientWidth + 1
-            return {overflow, seats:seats.length, visible:seats.every(el => {
-              const r=el.getBoundingClientRect(), hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
-              return r.top>=shell.top && r.bottom<=shell.bottom && el.contains(hit) && el.scrollHeight<=el.clientHeight+1
-            }) }
-          })()`)
-          expect(layout, id + width).toEqual({overflow:false,seats:id==='profile'?6:0,visible:true})
-        }
-        if (id === 'profile') {
-          await page.evaluate("[...document.querySelectorAll('.panel-shell button')].find(b=>b.textContent==='生涯').click()")
-          await page.wait("!!document.querySelector('.life-history svg')")
-          expect(await page.evaluate("(() => {const el=document.querySelector('.life-history'),r=el.getBoundingClientRect(),shell=el.closest('.panel-shell').getBoundingClientRect();return r.width>0 && r.height>0 && r.bottom<=shell.bottom+1 && r.right<=shell.right+1 && el.scrollWidth<=el.clientWidth+1})()"),String(width)).toBe(true)
-          await page.evaluate("[...document.querySelectorAll('.panel-shell button')].find(b=>b.textContent==='我').click()")
-        }
         await snap(id,width)
       }
       await page.click(dock('逛逛'))
@@ -353,42 +292,18 @@ it.skipIf(!browserPath)('实机切换面板、定位未读、显示消费反馈�
 
       // T027 商K 直接选人界面截图
       await page.click(dock('逛逛'))
-      await page.click('[data-district=jingan]')
-      await page.wait("document.querySelector('[data-district=jingan]').getAttribute('aria-pressed')==='true'")
-      const ktv=await page.evaluate("document.querySelector('[data-venue=ktvClub]').textContent")
-      expect(await page.evaluate("document.querySelector('[data-venue=ktvClub]').disabled"),String(ktv)).toBe(false)
-      await page.click('[data-venue=ktvClub]')
+      await page.wait("!!document.querySelector('.tonight-card.is-ktv')")
+      await page.click('.tonight-card.is-ktv')
       await page.wait("!!document.querySelector('.ktv-roster-grid')")
       await snap('ktv-tiers',width)
       await page.click('.ktv-stage .panel-close')
       await page.wait("!document.querySelector('.ktv-stage')")
     }
-    fixture=game()
-    fixture.phase='breakToNight'; fixture.tick=15; fixture.closed=true
-    fixture.cash=30_000_000
-    fixture.reputation=80
-    Object.assign(fixture.contacts,{r01:5,r02:5,g01:5,g02:5,g03:5,g04:5})
-    await resume(fixture)
-    await page.click(dock('人物'))
-    for (const [width,height] of [[844,390],[1280,720]]) {
-      await page.command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
-      const seats=await page.evaluate(`(() => {
-        const buttons=[...document.querySelectorAll('.crew-seats button:has(img)')]
-        const area=document.querySelector('.crew-seats').getBoundingClientRect()
-        return buttons.filter(b=>{
-          const r=b.getBoundingClientRect(), text=b.lastElementChild.getBoundingClientRect()
-          return r.top>=area.top-1 && r.bottom<=area.bottom+1 && text.bottom<=r.bottom+1 &&
-            b.scrollWidth<=b.clientWidth+1 && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
-        }).length
-      })()`)
-      expect(seats,'装满六席 '+width).toBe(6)
-    }
-    await page.click(dock('人物'))
     // T027 实机进入一场商K吹牛骰子与一场梦幻扎金花牌局
     await page.command('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false})
     await page.click(dock('逛逛'))
-    await page.click('[data-district=jingan]')
-    await page.click('[data-venue=ktvClub]')
+    await page.wait("!!document.querySelector('.tonight-card.is-ktv')")
+    await page.click('.tonight-card.is-ktv')
     await page.wait("!!document.querySelector('.ktv-start-btn:enabled')")
     await page.click('.ktv-start-btn:enabled')
     await page.wait("!!document.querySelector('.ktv-arena')")
@@ -397,13 +312,10 @@ it.skipIf(!browserPath)('实机切换面板、定位未读、显示消费反馈�
     await page.wait("!!document.querySelector('.reward[data-stage=ready]')")
     await page.click('.reward-option:enabled')
     await page.wait("!document.querySelector('.reward')")
-    await page.wait("document.querySelector('dialog[aria-label=外出小结]')")
-    if (await page.evaluate("!!document.querySelector('.city-choice-btn')")) await page.click('.city-choice-btn:enabled')
-    await page.click('dialog[aria-label=外出小结] [aria-label=关闭]')
 
     await page.click(dock('逛逛'))
-    await page.click('[data-district=bund]')
-    await page.click('[data-venue=cardRoom]')
+    await page.wait("!!document.querySelector('.tonight-card.is-table')")
+    await page.click('.tonight-card.is-table')
     await page.wait("!!document.querySelector('.mz-stage')")
     await page.click('.mz-hand-row button:enabled')
     await page.wait("!!document.querySelector('.mz-hand-row button:enabled')")
@@ -418,33 +330,3 @@ it.skipIf(!browserPath)('实机切换面板、定位未读、显示消费反馈�
     await page.wait("!!document.querySelector('.reward[data-stage=ready]')")
   })
 },90000)
-
-it.skipIf(!browserPath)('关口选择后能在两档横屏和提前退休回顾里查看原记录',async()=>{
-  const g=game()
-  while(!g.pendingLifeEvent){
-    if(g.pendingStatement) confirmStatement(g)
-    else nextMonth(g)
-  }
-  const raw=JSON.stringify({version:6,game:g,history:[],crt:false})
-  await withBrowser(async page=>{
-    await page.evaluate("localStorage.setItem('shanghaitan-v2-core',"+JSON.stringify(raw)+")")
-    await page.command('Page.reload')
-    await page.click('.title-actions [data-action="resume"]')
-    await page.click('.city-event-choices button:last-child')
-    await page.click('.actions [aria-label="人物"]')
-    await page.evaluate("[...document.querySelectorAll('[role=tab]')].find(b=>b.textContent==='生涯').click()")
-    for(const [width,height] of [[844,390],[1280,720]]){
-      await page.command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
-      await page.wait("document.querySelector('.life-log')?.textContent.includes('转去研究所') || document.querySelector('.life-log')?.textContent.includes('研究所调令')")
-      await page.click('.life-history svg [role=button]')
-      expect(await page.evaluate("document.querySelector('.life-history strong').textContent")).toContain('不折腾')
-      if(process.env.SHGS_T030D_REVIEW){
-        const shot=await page.command('Page.captureScreenshot',{format:'png'}) as {data:string}
-        await writeFile('docs/ui-review/t030d-life-history-'+width+'.png',Buffer.from(shot.data,'base64'))
-      }
-    }
-    const current=await page.evaluate("JSON.parse(localStorage.getItem('shanghaitan-v2-core')).game") as typeof g
-    const ended=reduceGame(current,{type:'retire'})
-    expect(render(<Ending g={ended} home={noop}/>)).toContain('研究所调令 · 不折腾')
-  })
-},30000)

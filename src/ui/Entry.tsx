@@ -1,5 +1,4 @@
-import { startingStats } from '../sim/derivedStats'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { assets, categories } from '../content/assets'
 import { avatarFaceBox, origins, type Gender, type OriginId } from '../content/origins'
 import { statKeys, statRules, type Stat } from '../content/places'
@@ -7,8 +6,7 @@ import { npcById } from '../content/roster'
 import { scenes } from '../content/scenes'
 import { stamp } from '../sim/macro'
 import { assetById, type Profile } from '../sim/model'
-import { projectBill } from '../sim/billing'
-import { createGame, startingAge } from '../sim/state'
+import { startingAge } from '../sim/state'
 import { salaryMultiplier } from '../sim/stats'
 import type { Archive } from '../sim/storage'
 import { Dialog } from './Dialog'
@@ -17,9 +15,8 @@ import { PixelIcon, statNames } from './Visuals'
 
 const originIds = Object.keys(origins) as OriginId[]
 const shortStamp = (week: number) => stamp(week).replace(' · ', ' ')
-const sum = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0)
 
-/** 开屏底边的行情跑马灯：只是氛围装饰，涨跌幅是随机生成的假数据 */
+/** 开屏底部滚动行情条：用基准价叠一次随机涨跌，两份首尾相接实现无缝循环 */
 function TitleTicker() {
   const [items] = useState(() => assets
     .filter(a => a.category === 'cn' || a.category === 'global' || a.category === 'comm')
@@ -60,7 +57,6 @@ export function Entry({
   const holdTimeout = useRef<number | null>(null)
   const holdInterval = useRef<number | null>(null)
   const o = origins[origin]
-  const previewStats = startingStats(origin)
   const avatar = o.avatars[gender]
 
   function stopHold() {
@@ -111,12 +107,6 @@ export function Entry({
   const monthlyIncome = Math.round(o.income * salaryMultiplier(o.stats.ability, 0))
   const housing = o.home ? assetById[o.home].name : origin === 'prodigy' ? '随家人居住' : '租住上海'
   const benefits = o.benefit.split(' · ')
-  // 用引擎自己的月结算预估开局第一个月的收支，让玩家选出身时就看得到月净现金流
-  const flow = useMemo(() => {
-    const bill = projectBill(createGame({ origin, avatar: origins[origin].avatars.m, name: '', age: startingAge(origin, age) }, 1))
-    const income = sum(bill.income), spend = sum(bill.expenses), net = bill.net
-    return { income, spend, net, runway: net < 0 ? Math.floor(origins[origin].cash / -net) : null }
-  }, [origin, age])
 
   return (
     <main className={'entry ' + (screen === 'title' ? 'entry-title' : 'entry-select')}>
@@ -248,20 +238,9 @@ export function Entry({
             </div>
 
             <div className="origin-detail px-inset">
-              <div className="origin-brief">
-                <p className="origin-story">{o.story}</p>
-                <div className="origin-net" aria-label="开局每月净现金流">
-                  <small>每月净现金流</small>
-                  <b className={tone(flow.net)}>{flow.net >= 0 ? '+' : '−'}{yuan(Math.abs(flow.net))}</b>
-                  <small className="origin-net-note">
-                    收入 {yuan(flow.income)} − 支出 {yuan(flow.spend)}
-                    {flow.runway !== null && ` · 不交易约撑 ${flow.runway} 个月`}
-                  </small>
-                </div>
-              </div>
               <div className="entry-stats">
                 {statKeys.map(k => {
-                  const n = previewStats[k]
+                  const n = o.stats[k]
                   return (
                     <div className="entry-stat" key={k}>
                       <b>{statNames[k]}</b>

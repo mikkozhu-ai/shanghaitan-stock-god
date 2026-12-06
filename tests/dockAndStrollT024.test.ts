@@ -1,14 +1,12 @@
-import { xpCost } from '../src/sim/training'
 import { describe, expect, it } from 'vitest'
-import { districts, equipment, legacyPlaceToDistrict, normalizeDistrict, venueById } from '../src/content/places'
-import { whoIsAt } from '../src/sim/introductions'
-import { equip } from '../src/sim/outingClock'
+import { districts, equipmentSets, legacyPlaceToDistrict, normalizeDistrict, venueById } from '../src/content/places'
+import { npcById } from '../src/content/roster'
 import { archiveStatement, settleMonth } from '../src/sim/billing'
 import { dayKey, resolveCityEvent } from '../src/sim/cityEvents'
-import { tickMarket } from '../src/sim/market'
+import { nextDay, openNextSession, tickMarket } from '../src/sim/market'
 import { strollPlace, venueAvailability } from '../src/sim/social'
 import { createGame } from '../src/sim/state'
-import { maxEnergy, purchasePrice } from '../src/sim/stats'
+import { hasEquipmentSet, maxEnergy, purchasePrice } from '../src/sim/stats'
 import { loadArchive, saveArchive, SAVE_KEY, type StoragePort } from '../src/sim/storage'
 
 const create = (seed = 41) => createGame({ origin: 'coder', avatar: 'coder_m', name: '林澄', age: 29 }, seed)
@@ -23,25 +21,33 @@ function memoryStore(): StoragePort {
 }
 
 describe('T024 底部主公台与逛逛重做验收（§8）', () => {
-  it('1. 固定出没点属于常驻城区（全部 6 大城区校验）', () => {
+  it('1. 偶遇只会出现该城区的常驻人物（全部 6 大城区校验）', () => {
     for (const d of districts) {
       const g = create(123)
       g.cash = 1e8
       g.stats = { background: 80, ability: 80, wealth: 80, charm: 80, vitality: 80 }
-      g.phase='weekend'
-      const people=Object.values(venueById).filter(v=>v.districtId===d.id).flatMap(v=>whoIsAt(g,v.id))
-      expect(people.length).toBeGreaterThan(0)
-      expect(people.every(n=>n.district===d.name)).toBe(true)
+      const before = new Set(Object.keys(g.contacts))
+      const venue = Object.values(venueById).find(v => v.districtId === d.id && v.kind !== 'shop' && !v.nightOnly && !v.require && !v.limit)!
+      for (let i = 0; i < 40; i++) {
+        g.energy = maxEnergy(g)
+        g.pendingCityEvent = null
+        strollPlace(g, d.id, venue.id)
+      }
+      const newlyUnlocked = Object.keys(g.contacts).filter(id => !before.has(id))
+      expect(newlyUnlocked.length).toBeGreaterThan(0)
+      for (const npcId of newlyUnlocked) {
+        expect(npcById[npcId].district).toBe(d.name)
+      }
     }
   })
 
-  it('2. 盘中不可用，日盘收盘后且圈层够才可去爵士吧', () => {
+  it('2. 夜场在日盘不可用，进入夜盘后可用', () => {
     const g = create(41)
     g.cash = 50000
     expect(g.session).toBe('day')
     const jazz = venueById.jazzBar
     expect(venueAvailability(g, jazz).available).toBe(false)
-    expect(venueAvailability(g, jazz).reason).toBe('盘中不能出门，收盘后再去')
+    expect(venueAvailability(g, jazz).reason).toBe('仅夜盘')
 
     const cashBefore = g.cash
     const energyBefore = g.energy
@@ -49,67 +55,98 @@ describe('T024 底部主公台与逛逛重做验收（§8）', () => {
     expect(g.cash).toBe(cashBefore)
     expect(g.energy).toBe(energyBefore)
 
-    while (!g.closed) tickMarket(g)
-    expect(venueAvailability(g,jazz).available).toBe(false)
-    g.circle=1
+    // 推进至夜盘
+    while (g.session === 'day') {
+      tickMarket(g)
+      if (g.closed) openNextSession(g)
+    }
+    expect(g.session).toBe('night')
     expect(venueAvailability(g, jazz).available).toBe(true)
     strollPlace(g, 'bund', 'jazzBar')
     expect(g.cash).toBeLessThan(cashBefore)
     expect(g.energy).toBe(energyBefore - 1)
   })
 
-  it('3. 休整类场所每周只能用 1 次，不能把精力刷满；静安寺上香每月限 1 次', () => {
+  it('3. 休整类场所每天只能用 1 次，不能把精力刷满；静安寺上香每月限 1 次', () => {
     const g = create(41)
     g.cash = 50000
-    g.phase="weekend"; g.circle=1
     g.energy = 1
     const cap = maxEnergy(g)
     expect(cap).toBeGreaterThanOrEqual(10)
 
     // 第一次本帮私房菜：+3 精力（1 → 4），远低于上限
     strollPlace(g, 'qiantan', 'privateCuisine')
-    expect(g.energy).toBe(3)
+    expect(g.energy).toBe(4)
     expect(g.energy).toBeLessThan(cap)
 
     // 同一天再次调用被拒绝
     const cashAfterFirst = g.cash
     expect(venueAvailability(g, venueById.privateCuisine).available).toBe(false)
-    expect(venueAvailability(g, venueById.privateCuisine).reason).toBe('本周已去过')
+    expect(venueAvailability(g, venueById.privateCuisine).reason).toBe('今日已去过')
     strollPlace(g, 'qiantan', 'privateCuisine')
-    expect(g.energy).toBe(3)
+    expect(g.energy).toBe(4)
     expect(g.cash).toBe(cashAfterFirst)
 
     // 静安寺上香每月限 1 次，下次商K/牌局保底对子
     g.pendingCityEvent = null
     strollPlace(g, 'jingan', 'templeIncense')
-    expect(g.energy).toBe(5)
+    expect(g.energy).toBe(6)
     expect(g.incensePity).toBe(true)
     expect(venueAvailability(g, venueById.templeIncense).reason).toBe('本月已去过')
     strollPlace(g, 'jingan', 'templeIncense')
-    expect(g.energy).toBe(5)
+    expect(g.energy).toBe(6)
   })
 
-  it('4. 三栏穿戴生效，旧四套装备按单件场合产生效果', () => {
-    const g=create(); g.phase='breakToNight'; g.stats.charm=0
-    g.equipment=equipment.map(e=>e.id)
-    const cap=maxEnergy(g)
-    equip(g,'shoes'); equip(g,'watch'); equip(g,'racket')
-    expect(maxEnergy(g)).toBe(cap)
-    expect(purchasePrice(g,1000)).toBe(1000)
-    equip(g,'wallet'); expect(purchasePrice(g,1000)).toBe(900)
-    equip(g,'suit'); equip(g,'pen'); equip(g,'case')
-    expect(venueAvailability(g,venueById.privateBanquet).available).toBe(false)
-    g.cash=-10000; const rep=g.reputation; settleMonth(g); archiveStatement(g)
-    expect(g.reputation).toBe(rep-2)
-    g.cash=10000; g.stats.ability=0; g.xp.ability=0
-    equip(g,'headphones'); strollPlace(g,'lujiazui','cfaNight')
-    expect(g.stats.ability*xpCost(0)+g.xp.ability).toBe(34)
-    expect(Object.keys(g.outing.worn)).toHaveLength(3)
+  it('4. 装备套装集齐 3 件生效，少 1 件即失效（4 套全部覆盖）', () => {
+    // 4a. 前滩运动：每月精力上限 +1
+    const gSport = create(41)
+    const baseCap = maxEnergy(gSport)
+    gSport.equipment.push('watch', 'shoes')
+    expect(hasEquipmentSet(gSport, 'qiantanSport')).toBe(false)
+    expect(maxEnergy(gSport)).toBe(baseCap)
+    gSport.equipment.push('racket')
+    expect(hasEquipmentSet(gSport, 'qiantanSport')).toBe(true)
+    expect(maxEnergy(gSport)).toBe(baseCap + 1)
+
+    // 4b. 静安名流：场所消费再减 10%
+    const gElite = create(41)
+    gElite.stats.charm = 0
+    gElite.equipment.push('coat', 'brooch')
+    expect(purchasePrice(gElite, 1000)).toBe(1000)
+    gElite.equipment.push('wallet')
+    expect(hasEquipmentSet(gElite, 'jinganElite')).toBe(true)
+    expect(purchasePrice(gElite, 1000)).toBe(900)
+
+    // 4c. 外滩绅士：私行晚宴门槛 ¥200 万 → ¥100 万，且月结声望 +1
+    const gGent = create(41)
+    gGent.cash = 1_200_000
+    gGent.equipment.push('suit', 'pen')
+    expect(venueAvailability(gGent, venueById.privateBanquet).available).toBe(false)
+    gGent.equipment.push('case')
+    expect(hasEquipmentSet(gGent, 'bundGent')).toBe(true)
+    expect(venueAvailability(gGent, venueById.privateBanquet).available).toBe(true)
+    const repBefore = gGent.reputation
+    settleMonth(gGent)
+    archiveStatement(gGent)
+    expect(gGent.reputation).toBe(repBefore + 1)
+
+    // 4d. 张江极客：修炼类场所经验 +20%
+    const gBase = create(41)
+    const gGeek = create(41)
+    gGeek.equipment.push('headphones', 'loupe', 'band')
+    expect(hasEquipmentSet(gGeek, 'zhangjiangGeek')).toBe(true)
+    gBase.stats.ability = 0; gBase.xp.ability = 0
+    gGeek.stats.ability = 0; gGeek.xp.ability = 0
+    strollPlace(gBase, 'lujiazui', 'cfaNight') // 28 XP
+    strollPlace(gGeek, 'lujiazui', 'cfaNight') // Math.round(28 * 1.2) = 34 XP
+    expect(gBase.stats.ability * 10 + gBase.xp.ability).toBe(28)
+    expect(gGeek.stats.ability * 10 + gGeek.xp.ability).toBe(34)
+
+    expect(equipmentSets).toHaveLength(4)
   })
 
-  it('5. 同一城市事件只触发一次，且读档后触发事件与选项结果完全一致', () => {
+  it('5. 城市事件每天最多触发 1 次，且读档后触发事件与选项结果完全一致', () => {
     const g = create(303)
-    g.phase="breakToDay"; g.tick=31; g.session="night"; g.closed=true
     g.cash = 100000
     let triggered = false
     for (let i = 0; i < 40 && !triggered; i++) {
@@ -151,9 +188,12 @@ describe('T024 底部主公台与逛逛重做验收（§8）', () => {
         for (let k = 0; k < 25; k++) {
           copyA.energy = maxEnergy(copyA)
           strollPlace(copyA, 'lujiazui', 'coffee')
-          expect(copyA.pendingCityEvent?.eventId).not.toBe(firstEvent.eventId)
-          copyA.pendingCityEvent=null
+          expect(copyA.pendingCityEvent).toBeNull()
         }
+
+        // 进入下一交易日后允许重新触发
+        nextDay(copyA)
+        expect(dayKey(copyA)).toBeGreaterThan(today)
         void choiceId
       }
     }

@@ -1,4 +1,3 @@
-import { refreshDerivedStats } from '../derivedStats'
 import { describe, expect, it } from 'vitest'
 import { assets } from '../../content/assets'
 import { prototypes } from '../../content/worldEvents'
@@ -124,15 +123,7 @@ describe('突发公告与跨周定价', () => {
     const e=calendar.find(e=>e.week>=1 && e.triggerTick%TICKS<4*BARS_PER_DAY && assets.some(a=>a.category==='cn' && eventDrift(e,a)!==0))!
     const low=create(), high=create()
     low.contacts.r02=5; high.contacts.r02=5
-    high.reputation=100
-    high.circle=3
-    Object.assign(high.contacts,{r01:5,g01:5,g02:5,g03:5,g04:5})
-    high.crew=['r01','r02','g01','g02','g03','g04']
-    refreshDerivedStats(high)
-    expect(high.stats.background).toBe(100)
-    // 低背景对照也可正常收信，按实际风声窗口核对同一条预告。
-    low.crew=['r02']
-    refreshDerivedStats(low)
+    high.stats.background=100
     const warnings:number[]=[]
     const key = `${e.week}/${e.layer}/r02`
     while(clock(low)<=e.triggerTick){
@@ -146,8 +137,7 @@ describe('突发公告与跨周定价', () => {
       }
     }
     expect(warnings).toEqual([e.triggerTick-4*BARS_PER_DAY])
-    expect(low.stats.background).toBeLessThan(50)
-    expect(low.warnedEvents).toContain(key)
+    expect(low.inbox.some(m=>m.category==='npc' && m.npcId==='r02' && m.title==='陆沉舟 · 圈内风声')).toBe(false)
     expect(high.inbox.filter(m=>m.event?.week===e.week && m.event.layer===e.layer && m.category==='market')).toHaveLength(1)
     expect(high.quotes).toEqual(low.quotes)
   })

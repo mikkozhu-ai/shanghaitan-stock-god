@@ -39,7 +39,7 @@ function WorthCurve({ g }: { g: Game }) {
           return (
             <g key={i}>
               <rect x={c.x - 3} y={c.y - 3} width="6" height="6" transform={`rotate(45 ${c.x} ${c.y})`} fill="var(--gold-hi)" stroke="#000" strokeWidth="1" />
-              {def && <text x={c.x} y={Math.max(11, c.y - 6)} textAnchor="middle" fill="var(--gold-hi)" fontSize="12">¥{def.label}</text>}
+              {def && <text x={c.x} y={Math.max(11, c.y - 6)} textAnchor="middle" fill="var(--gold-hi)" fontSize="9">¥{def.label}</text>}
             </g>
           )
         })}
@@ -70,13 +70,7 @@ export function Holdings({ g, send, close, locate }: { g: Game; send: Send; clos
             </article>
           )
         })}
-        {!ids.length && (
-          <div className="holdings-empty">
-            <PixelIcon name="collect" />
-            <b>当前空仓</b>
-            <small>可用现金 {yuan(g.cash)} · 在右侧盘面点一个标的，从 10% 仓位试起</small>
-          </div>
-        )}
+        {!ids.length && <p>当前空仓</p>}
       </div>
     </Dialog>
   )

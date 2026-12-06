@@ -25,10 +25,3 @@ dl>div { display:flex; justify-content:space-between; padding:5px 0; border-bott
   .edition { padding:12px 20px }.edition-lead { margin:6px 0 }.edition h1 { font-size:3rem }.edition-lead img { width:48px }.edition dl>div { padding:2px 0 }
 }
 @media(orientation:portrait) { .terminal,.entry,.ending { display:none } }
-
-.ending-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  margin-top: 12px;
-}

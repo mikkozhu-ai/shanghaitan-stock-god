@@ -42,6 +42,10 @@ export const intelTuning = {
     risk: 3,
     entrust: 5,
   },
+  /** 同一人物约见冷却（周） */
+  meetingCooldownWeeks: 1,
+  /** 复盘说中奖励亲密度 */
+  hitIntimacyBonus: 1,
   /** 亲密度封顶 */
   maxIntimacy: 5,
   /** 情报上限：有效 / 已到期历史 */

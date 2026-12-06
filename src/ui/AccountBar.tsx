@@ -9,8 +9,6 @@ import { SAVE_KEY } from '../sim/storage'
 import { weekendHeaderFor } from '../sim/weekend'
 import { BreakControls } from './BreakControls'
 import { percent, tone, yuan } from './format'
-import { outingSlot } from '../sim/outingClock'
-import { slotNames } from '../content/outing'
 import { PixelIcon } from './Visuals'
 import type { Panel, Send } from './Workspace'
 
@@ -31,7 +29,7 @@ function DailyReturn({ g, day, worth }: { g: Game; day: string; worth: number })
   }, [day, opening])
   const value = opening && opening > 0 ? (worth / opening - 1) * 100 : null
   const amount = opening === null ? null : worth - opening
-  return <span className="metric daily" title={value === null ? '当日开盘净值未记录' : '相对当日开盘净资产'}><MetricLabel full="今日盈亏" short="盈" />
+  return <span className="metric" title={value === null ? '当日开盘净值未记录' : '相对当日开盘净资产'}><MetricLabel full="今日盈亏" short="盈" />
     <b className={tone(value ?? 0)}>{amount !== null && <span className="pnl-amount">{amount >= 0 ? '+' : '−'}{yuan(Math.round(Math.abs(amount)))} </span>}{value === null ? '—' : percent(value)}</b></span>
 }
 
@@ -88,15 +86,14 @@ export function TopBar({ g, speed, setSpeed, paused, stopped = paused, pause, se
   const day = [g.seed, g.week, Math.floor(g.tick / BARS_PER_DAY)].join('/')
   const worth = netWorth(g)
   const stamp = calendarAt(g.week, g.tick, g.closed), date = stamp.slice(0, -6), time = stamp.slice(-5)
-  const slot = outingSlot(g)
   const resting = g.phase === 'breakToNight' || g.phase === 'breakToDay'
   const isWeekend = g.phase === 'weekend'
   const wkHead = isWeekend ? weekendHeaderFor(g.seed, g.week) : null
-  return <header className="topbar">
+  return <header className="topbar px-frame">
     <div className="brand"><PixelIcon name="skyline" /><h1>上海滩股神</h1></div>
     <div className="session">
       <span data-night={g.session === 'night'} data-weekend={isWeekend}>
-        {panelOpen && slot ? '休市' : isWeekend ? `周末 · ${wkHead?.districtName}` : g.session === 'night' ? '夜盘' : '日盘'}
+        {isWeekend ? `周末 · ${wkHead?.districtName}` : g.session === 'night' ? '夜盘' : '日盘'}
       </span>
       <time title={stamp}>
         <span className="wide-label">{isWeekend ? wkHead?.weather : date}</span>
@@ -104,30 +101,27 @@ export function TopBar({ g, speed, setSpeed, paused, stopped = paused, pause, se
       </time>
     </div>
     <div className="clock px-inset"><button className="px-raised play" onClick={pause} aria-label={paused ? '播放' : '暂停'}><PixelIcon name={paused ? 'play' : 'pause'} /></button>
-      <div className="clock-screen">{panelOpen && <b className="paused-label">{slot ? '休市 · ' + slotNames[slot] : 'Ⅱ 行情暂停中'}</b>}
+      <div className="clock-screen">{panelOpen && <b className="paused-label">Ⅱ 行情暂停中</b>}
         {isWeekend ? (
           <button type="button" className="px-raised entry-cta start-week-btn" hidden={panelOpen} onClick={() => send({ type: 'startNextWeek' })}>
             开始新的一周
           </button>
         ) : resting ? <span hidden={panelOpen}><BreakControls key={g.week + '/' + g.tick} night={g.phase === 'breakToNight'} stopped={stopped} send={send} /></span> :
           !panelOpen && <><time>{time}</time><span className="session-progress"><i style={{ width: 100 * (g.tick % BARS_PER_SESSION) / BARS_PER_SESSION + '%' }} /></span></>}</div>
-      {[1, 2, 4].map(v => <button className="px-raised speed-btn" key={v} aria-pressed={speed === v} onClick={() => setSpeed(v)}>{v}x</button>)}
-      {/* 紧凑布局（手机横屏）把三个速度键并成一个循环键，腾出触控空间 */}
-      <button type="button" className="px-raised speed-cycle" aria-label={'行情速度 ' + speed + ' 倍，点击切换'}
-        onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}>{speed}x</button>
+      {[1, 2, 4].map(v => <button className="px-raised" key={v} aria-pressed={speed === v} onClick={() => setSpeed(v)}>{v}x</button>)}
       <details className="skip"><summary className="px-raised" aria-label="跳转交易日">⏭▾</summary><div className="settings-menu">
         {(['nextDay', 'month'] as const).map((type, i) => <button className="px-raised" key={type} disabled={panelOpen} onClick={e => {
           e.currentTarget.closest('details')!.open = false; send({ type })
         }}>{i ? '跳到月底' : '下一交易日'}</button>)}</div></details>
       {flatAccount && !panelOpen && (
         <button type="button" className="px-raised jump-event-btn" title="空仓快进到下一条新闻或传闻" onClick={() => send({ type: 'jumpEvent' })}>
-          ⏭<span className="wide-label"> 下个事件</span><span className="short-label">事件</span>
+          ⏭ 下个事件
         </button>
       )}</div>
     <div className="account">
       <button className="metric worth px-raised" onClick={() => open('positions')} title="查看持仓总览"><MetricLabel full="净资产" short="净" /><b>{yuan(worth)}</b></button>
       <DailyReturn key={day} day={day} worth={worth} g={g} />
-      <span className="metric cash"><MetricLabel full="现金" short="现" /><b>{yuan(g.cash)}</b></span>
+      <span className="metric"><MetricLabel full="现金" short="现" /><b>{yuan(g.cash)}</b></span>
       <MonthlyCashFlow g={g} />
     </div>
     <details className="settings" ref={settings} onToggle={e => setExpanded(e.currentTarget.open)} onKeyDown={e => {

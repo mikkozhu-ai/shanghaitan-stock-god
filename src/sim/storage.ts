@@ -1,16 +1,11 @@
-import { migrateLife, validLife } from './lifeLine'
-import { initializeGrowth, refreshDerivedStats } from './derivedStats'
-import { xpCost } from './training'
-import { growth, trainableStats, circles } from '../content/growth'
 import { assets, categories } from '../content/assets'
 import { cards, type ItemId } from '../content/cards'
 import { cityEventById } from '../content/cityEvents'
-import { migrateOuting, validOuting } from './migrateOuting'
+import { traits } from '../content/events'
 import { hostessById } from '../content/hostesses'
 import { regimes } from '../content/macro'
 import { allAvatars, migrateAvatar, origins, type OriginId } from '../content/origins'
 import { districtById, equipment, normalizeDistrict, statKeys, type FiveStats } from '../content/places'
-import { migrateSocial, validSocial } from './migrateSocial'
 import { npcById } from '../content/roster'
 import { statUnlocks } from '../content/statUnlocks'
 import { netWorthMilestones } from '../content/tradeTitles'
@@ -27,8 +22,6 @@ import { snapshotPrices } from './performance'
 import { titleFor } from './state'
 import { maxEnergy } from './stats'
 import { netWorth } from './trading'
-
-type LastMeetingV2 = NonNullable<Game['lastMeeting']> & { xpGain?: number }
 
 export const SAVE_KEY = 'shanghaitan-v2-core'
 const legacy = ['shanghaitan-landscape-v4', 'shanghaitan-pixel-v3', 'shanghaitan-pixel-v2', 'shanghaitan-2008-v2', 'shanghaitan-1992-v1']
@@ -116,7 +109,7 @@ const count = (v: number) => int(v, 0, Number.MAX_SAFE_INTEGER)
 const asset = (id: string) => Object.hasOwn(assetById, id)
 const npc = (id: string) => Object.hasOwn(npcById, id)
 function validSignal(s: Signal) {
-  return s && typeof s.id === 'string' && ['news', 'npc', 'card', 'report', 'field', 'calendar', 'street'].includes(s.source) &&
+  return s && typeof s.id === 'string' && ['news', 'npc', 'card', 'report'].includes(s.source) &&
     asset(s.assetId) && [-1, 0, 1].includes(s.direction) && [1, 2, 3].includes(s.strength) &&
     finite(s.confidence) && s.confidence >= 0 && s.confidence <= 1 &&
     count(s.from) && count(s.until) && [-1, 0, 1].includes(s.truth) &&
@@ -134,7 +127,7 @@ function validPerformance(p: AssetPerformance) {
 }
 function validSummary(b: PersonalSummary) {
   return [b.netCashFlow, b.netWorthChange,
-    b.income.allowance, b.income.salary, b.income.dividend, b.income.coupon, b.income.rent, b.income.trading, b.income.incidental, b.expenses.living, b.expenses.housing, b.expenses.mortgage,
+    b.income.salary, b.income.dividend, b.income.coupon, b.income.rent, b.income.trading, b.income.incidental, b.expenses.living, b.expenses.housing, b.expenses.mortgage,
     b.expenses.interest, b.expenses.services, b.expenses.equipment, b.expenses.fees, b.expenses.poker, ...statKeys.map(k => b.statGrowth[k])].every(finite)
 }
 function validStatement(b: MonthlyStatement) {
@@ -165,14 +158,12 @@ function validCore(g: Game) {
   const maxWeek = Math.max(823, g.week + 64)
   const clueValid = (c: NonNullable<Game['lastClue']>) => asset(c.assetId) && int(c.week, 0, maxWeek) && int(c.untilWeek, c.week, maxWeek) &&
     typeof c.keyword === 'string' && c.returns.length === c.untilWeek - c.week + 1 && c.returns.every(finite) && c.defaults.every(w => int(w, c.week, c.untilWeek))
-  return validLife(g) && validMinigame(g) && statsValid(g.stats, 100) && trainableStats.every(k => int(g.xp[k], 0, xpCost(g.stats[k])) && count(g.weeklyTraining[k])) &&
-    Array.isArray(g.gatesPassed) && g.gatesPassed.every(id => trainableStats.some(k => growth.gates.some(n => id === k + n))) &&
-    int(g.lastExerciseWeek, -1, g.week) && g.xp.wealth === 0 && g.xp.background === 0 &&
-    int(g.circle, 0, circles.length - 1) && [g.exerciseWeeks, g.winningYears, g.predictionHits].every(count) && int(g.reputation, 0, 100) &&
+  return validMinigame(g) && statsValid(g.stats, 100) && statsValid(g.xp, 9) && int(g.reputation, 0, 100) &&
     Array.isArray(g.equipment) && new Set(g.equipment).size === g.equipment.length && g.equipment.every(id => equipment.some(e => e.id === id)) &&
     Object.keys(g.contacts).length >= 2 && Object.entries(g.contacts).every(([id, lv]) => npc(id) && int(lv, 1, 5)) &&
-    validSocial(g) && Array.isArray(g.signals) && g.signals.every(validSignal) &&
+    Array.isArray(g.signals) && g.signals.every(validSignal) &&
     Object.entries(g.npcRecord).every(([id, r]) => npc(id) && count(r.hit) && count(r.total) && r.hit <= r.total) &&
+    Object.entries(g.npcCooldown).every(([id, wk]) => npc(id) && int(wk, 0, maxWeek)) &&
     g.venueLog && typeof g.venueLog === 'object' && count(g.venueLog.strollCount) &&
     (g.pendingCityEvent === null || (Object.hasOwn(cityEventById, g.pendingCityEvent.eventId) && Object.hasOwn(districtById, g.pendingCityEvent.districtId) && count(g.pendingCityEvent.dayKey))) &&
     Array.isArray(g.pendingInvestments) && g.pendingInvestments.every(inv => typeof inv.id === 'string' && positive(inv.amount) && count(inv.settleWeek) && positive(inv.multiplier) && finite(inv.winProb)) &&
@@ -194,7 +185,7 @@ function validCore(g: Game) {
       typeof m.title === 'string' && typeof m.body === 'string' && (!m.assetId || asset(m.assetId)) && (!m.npcId || npc(m.npcId)) &&
       (!m.clue || clueValid(m.clue)) && (!m.statement || validStatement(m.statement)) &&
       (!m.choices || m.choices.every(c => typeof c.id === 'string' && typeof c.label === 'string' && finite(c.value) &&
-        ['cash', 'reputation', 'training', 'clue', 'introduce', 'bond', 'hardship'].includes(c.effect) && (!c.npcId || npc(c.npcId)))))
+        ['cash', 'reputation', 'training', 'clue', 'introduce', 'bond'].includes(c.effect) && (!c.npcId || npc(c.npcId)))))
 }
 function validClock(g: Game) {
   if (!int(g.week, 0, 400_000) || !int(g.tick, 0, TICKS - 1) || g.session !== sessionAt(g.tick)) return false
@@ -209,7 +200,7 @@ function validGame(g: Game | null): boolean {
     if (!g || !validClock(g) || !validCore(g)) return false
     if (!int(g.seed, 0, 0xffffffff) || !int(g.rng, 0, 0xffffffff) ||
       !finite(g.cash) || !positive(g.startingWorth) ||
-      !int(g.energy, 0, maxEnergy(g)) || !validOuting(g) || typeof g.ended !== 'boolean' ||
+      !int(g.energy, 0, maxEnergy(g)) || typeof g.rested !== 'boolean' || typeof g.ended !== 'boolean' ||
       typeof g.notice !== 'string' || !int(g.noticeId, 0, Number.MAX_SAFE_INTEGER) ||
       typeof g.person.name !== 'string' || !int(g.person.age, 14, 200) || !Object.hasOwn(origins, g.person.origin) ||
       !allAvatars.includes(g.person.avatar)) return false
@@ -224,7 +215,7 @@ function validGame(g: Game | null): boolean {
     if (!Object.entries(g.homes).every(([id, h]) => assetById[id]?.down && positive(h.basis) &&
       finite(h.loan) && h.loan >= 0 && finite(h.principal) && h.principal >= 0 && (h.freeUntil === undefined || finite(h.freeUntil)))) return false
     if (!Object.entries(g.perks).every(([id, v]) => knownCard(id) && (v === 'global' || Object.hasOwn(assetById, v)))) return false
-    if (!g.inventory.every(knownCard) || g.inventory.length > maxCards(g)) return false
+    if (!g.inventory.every(knownCard) || g.inventory.length > maxCards(g) || !g.traits.every(t => Object.hasOwn(traits, t))) return false
     return Array.isArray(g.bills) && g.bills.every(b => int(b.month, 0, 100_000) && [b.salary, b.extra, b.coupon, b.rent, b.living, b.housing,
       b.mortgage, b.principal, b.interest, b.net].every(finite)) && Array.isArray(g.news) && g.news.every(n => int(n.week, 0, g.week) && typeof n.text === 'string')
   } catch { return false }
@@ -232,7 +223,7 @@ function validGame(g: Game | null): boolean {
 export function saveArchive(store: StoragePort | undefined, archive: Archive) {
   try {
     if (!store) return false
-    store.setItem(SAVE_KEY, JSON.stringify({ version: 6, ...archive }))
+    store.setItem(SAVE_KEY, JSON.stringify({ version: 2, ...archive }))
     return true
   } catch { return false }
 }
@@ -316,6 +307,7 @@ export function migrateT027(raw: Record<string, unknown>) {
 
 function migrateSignals(g: Game) {
   g.npcRecord ??= {}
+  g.npcCooldown ??= {}
   if (Array.isArray(g.signals)) return
   const now = clock(g)
   g.signals = Object.entries(g.insights ?? {}).flatMap(([id, v], i) => {
@@ -363,6 +355,7 @@ function migrateStroll(g: Game) {
   g.worthHistory ??= [{ week: 0, worth: Math.round(g.startingWorth) }, { week: g.week, worth: Math.round(netWorth(g)) }]
   g.bannerSeenDay ??= {}
   g.ledger.trades ??= []
+  g.npcMeetCounts ??= {}
   g.unlockedStatTiers ??= statUnlocks.filter(u => g.stats[u.stat] >= u.threshold).map(u => u.id)
   g.districtVisits = { bund: 0, lujiazui: 0, jingan: 0, wutong: 0, zhangjiang: 0, qiantan: 0, ...(g.districtVisits ?? {}) }
   g.visitedVenues ??= []
@@ -381,7 +374,7 @@ export function loadArchive(store?: StoragePort): Archive {
   if (!store) return archive
   try {
     const data = JSON.parse(store.getItem(SAVE_KEY) ?? 'null')
-    if (data?.version === 2 || data?.version === 3 || data?.version === 4 || data?.version === 5 || data?.version === 6) {
+    if (data?.version === 2) {
       try {
         if (data.game?.person) restoreIdentity(data.game.person)
         const oldClock = data.game && !data.game.phase
@@ -391,21 +384,8 @@ export function loadArchive(store?: StoragePort): Archive {
           migrateBulletins(g, oldClock)
           if (g.dividendRates === undefined) migrateFixedIncome(g)
           g.dividendRates = initialDividendRates(g.dividendRates)
-          if (data.version < 6) migrateLife(g)
           migrateSignals(g)
           migrateStroll(g)
-          if (data.version < 5) migrateOuting(g)
-          g.outing.familiar ??= {}
-          if (data.version === 2) {
-            initializeGrowth(g)
-            if (g.lastMeeting) delete (g.lastMeeting as LastMeetingV2).xpGain
-            if (g.pendingStatement) g.pendingStatement.circleTitle = circles[g.circle].title
-            // 旧档中达标但尚未登记的档位也要保留。
-            for (const u of statUnlocks) if (g.stats[u.stat] >= u.threshold && !g.unlockedStatTiers!.includes(u.id)) g.unlockedStatTiers!.push(u.id)
-          }
-          if (data.version < 4) migrateSocial(g)
-          refreshDerivedStats(g, true)
-          g.energy = Math.min(g.energy, maxEnergy(g))
           migrateT027(g as unknown as Record<string, unknown>)
           const shield = g.effects.find(e => e.id === 'shield')
           if (shield && shield.budget === undefined) {
@@ -417,11 +397,6 @@ export function loadArchive(store?: StoragePort): Archive {
           const l = g.ledger
           if (!l.openingPrices || !l.realizedByCat) l.restoredMonth = true
           if (!l.yearOpeningPrices || l.yearOpeningWorth == null || !l.yearOpeningStats) l.restoredYear = true
-          if (data.version === 2) {
-            l.openingUnrealized ??= g.bills.at(-1)?.assetPerformance?.totalUnrealizedPnl ?? 0
-            l.hadTrade ??= !!(l.trades?.length || l.fees)
-            for (const bill of g.bills) bill.hadTrade ??= !!(bill.battleReport?.tradeCount || bill.expenses.fees)
-          }
           l.openingPrices ??= snapshotPrices(g.quotes)
           l.yearOpeningPrices ??= snapshotPrices(g.quotes)
           l.yearOpeningWorth ??= netWorth(g)
@@ -431,8 +406,6 @@ export function loadArchive(store?: StoragePort): Archive {
             if (bill) {
               bill.dividend ??= 0
               bill.income.dividend ??= 0
-              bill.income.allowance ??= 0
-              if (bill.annual) bill.annual.income.allowance ??= 0
               if (bill.annual) bill.annual.income.dividend ??= 0
             }
           }

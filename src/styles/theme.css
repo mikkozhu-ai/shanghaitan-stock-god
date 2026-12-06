@@ -21,9 +21,7 @@
   --vw:1vw; --vh:1dvh;
   --heat-u1: #2E1815; --heat-u2: #4E1C16; --heat-u3: #80241B; --heat-u4: #B93023;
   --heat-d1: #112B1F; --heat-d2: #0F422C; --heat-d3: #0F6240; --heat-d4: #138653;
-  --heat-ink-up: #FFE6DA; --heat-ink-down: #DFFFEE; --energy: #A8B86A;
-  --paper: #E6D9B8; --paper-hi: #F0E6CB; --paper-ink: #2B2418; --paper-ink-2: #5C4E37; --paper-line: #AD9870;
-  --paper-up: #B82920; --paper-down: #127045;
+  --heat-ink-up: #FFE6DA; --heat-ink-down: #DFFFEE;
 }
 * {box-sizing:border-box}
 html,body,#root {margin:0; width:100%; height:100%; overflow:hidden}
@@ -53,12 +51,3 @@ img {image-rendering:pixelated}
 .orientation {padding:0; border:0; max-width:none; max-height:none; margin:0; background:var(--bg)}
 .orientation::backdrop {background:var(--bg)}
 .sheet-body p,.card-detail p,.reward-grid button>span,.replacement button>span:not(.card-face) {font-family:var(--sans)}
-
-:root {
-  --stat-background: #D4AE62;
-  --stat-ability: #79A5B9;
-  --stat-wealth: #E39B4B;
-  --stat-charm: #E8C39E;
-  --stat-vitality: #A8B86A;
-  --intel-copper: #B87D4B;
-}

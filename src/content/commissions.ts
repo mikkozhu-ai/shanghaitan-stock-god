@@ -1,5 +1,3 @@
-import { personalJobs } from './personalJobs'
-import { socialRules } from './social'
 import type { ItemId } from './cards'
 import type { DistrictId } from './places'
 
@@ -18,7 +16,7 @@ export interface CommissionReward {
   rentCutAmount?: number
   cardTier?: 2 | 3
   fixedCard?: ItemId
-  favor?: number
+  intimacy?: number
   reputation?: number
   rumorCategory?: 'alt' | 'cn' | 'global'
 }
@@ -37,7 +35,7 @@ export interface CommissionTemplate {
 }
 
 /** T026 §4.3 人物委托模板（最多同时进行 3 个，显示在情报网“来信”页顶部） */
-const authored: readonly CommissionTemplate[] = [
+export const commissionTemplates: readonly CommissionTemplate[] = [
   {
     id: 'cm_fang_house',
     npcId: 'n08',
@@ -46,7 +44,7 @@ const authored: readonly CommissionTemplate[] = [
     kind: 'inspectAsset',
     assetId: 'al1',
     durationWeeks: 2,
-    reward: { label: '房租 −¥500/月（持续 3 个月）', rentCutMonths: 3, rentCutAmount: 500, favor: 1 },
+    reward: { label: '房租 −¥500/月（持续 3 个月）', rentCutMonths: 3, rentCutAmount: 500, intimacy: 1 },
   },
   {
     id: 'cm_akai_chip',
@@ -57,7 +55,7 @@ const authored: readonly CommissionTemplate[] = [
     assetId: 'cn5',
     targetAmount: 30_000,
     durationWeeks: 2,
-    reward: { label: '对子品质道具卡 1 张', cardTier: 2, favor: 1 },
+    reward: { label: '对子品质道具卡 1 张', cardTier: 2, intimacy: 1 },
   },
   {
     id: 'cm_sophie_art',
@@ -67,7 +65,7 @@ const authored: readonly CommissionTemplate[] = [
     kind: 'visitDistrictWeekend',
     districtId: 'qiantan',
     durationWeeks: 2,
-    reward: { label: '人情 +2 · 藏品传闻 1 条', favor: 2, rumorCategory: 'alt' },
+    reward: { label: '亲密度 +2 · 藏品传闻 1 条', intimacy: 2, rumorCategory: 'alt' },
   },
   {
     id: 'cm_zhao_poker',
@@ -76,7 +74,7 @@ const authored: readonly CommissionTemplate[] = [
     desc: '一个月内在牌局（梦幻扎金花）里开 3 家并全赢给我开开眼。',
     kind: 'pokerStraight',
     durationWeeks: 4,
-    reward: { label: '现金 ¥8,000 · 人情 +1', cash: 8000, favor: 1 },
+    reward: { label: '现金 ¥8,000 · 亲密 +1', cash: 8000, intimacy: 1 },
   },
   {
     id: 'cm_xiaoman_retail',
@@ -86,7 +84,7 @@ const authored: readonly CommissionTemplate[] = [
     kind: 'inspectAsset',
     assetId: 'cn1',
     durationWeeks: 2,
-    reward: { label: '现金 ¥3,500 · 人情 +1', cash: 3500, favor: 1 },
+    reward: { label: '现金 ¥3,500 · 亲密 +1', cash: 3500, intimacy: 1 },
   },
   {
     id: 'cm_zhou_trades',
@@ -106,7 +104,7 @@ const authored: readonly CommissionTemplate[] = [
     kind: 'strollDistrict',
     districtId: 'jingan',
     durationWeeks: 2,
-    reward: { label: '现金 ¥4,000 · 人情 +1', cash: 4000, favor: 1 },
+    reward: { label: '现金 ¥4,000 · 亲密 +1', cash: 4000, intimacy: 1 },
   },
   {
     id: 'cm_song_bond',
@@ -117,7 +115,7 @@ const authored: readonly CommissionTemplate[] = [
     assetId: 'fi6',
     targetAmount: 30_000,
     durationWeeks: 3,
-    reward: { label: '顺子品质道具卡 1 张', cardTier: 3, favor: 1 },
+    reward: { label: '顺子品质道具卡 1 张', cardTier: 3, intimacy: 1 },
   },
   {
     id: 'cm_gao_semi',
@@ -127,7 +125,7 @@ const authored: readonly CommissionTemplate[] = [
     kind: 'visitDistrictWeekend',
     districtId: 'zhangjiang',
     durationWeeks: 2,
-    reward: { label: '人情 +2 · 内股传闻 1 条', favor: 2, rumorCategory: 'cn' },
+    reward: { label: '亲密 +2 · 内股传闻 1 条', intimacy: 2, rumorCategory: 'cn' },
   },
   {
     id: 'cm_fang_consume',
@@ -141,11 +139,6 @@ const authored: readonly CommissionTemplate[] = [
   },
 ] as const
 
-export const commissionTemplates = [...authored, ...personalJobs].map(t => {
-  const total = socialRules.commissionGain + (t.reward.favor ?? 0)
-  const label = t.reward.label.replace(/人情 \+\d+(?: · )?| · $/g, '').replace(/ · $/,'')
-  return {...t, reward:{...t.reward, label:label + ' · 人情 +' + total}}
-})
 export const commissionById = Object.fromEntries(
   commissionTemplates.map(c => [c.id, c]),
 ) as Record<string, CommissionTemplate>
@@ -160,7 +153,7 @@ export interface AchievementDef {
 export const achievements: readonly AchievementDef[] = [
   { id: 'ach_first_trade', name: '初入陆家嘴', desc: '完成首笔平仓交易' },
   { id: 'ach_first_win', name: '开门红', desc: '首次平仓录得正收益' },
-  { id: 'ach_big_win', name: '一战成名', desc: '单笔平仓净利达到月初净资产的 10%' },
+  { id: 'ach_big_win', name: '一战成名', desc: '单笔盈利达到净资产 10% 以上' },
   { id: 'ach_limit_up', name: '首次涨停', desc: '持有多仓期间标的封上涨停板' },
   { id: 'ach_reveal_hit', name: '首次说中', desc: '触发一次金色【预判成功】横幅' },
   { id: 'ach_dodge_default', name: '躲过违约', desc: '持仓或预警期间避开一次债券减记' },
@@ -169,7 +162,7 @@ export const achievements: readonly AchievementDef[] = [
   { id: 'ach_home_owner', name: '沪上置业', desc: '在魔都购入一套房产' },
   { id: 'ach_weekend', name: '周末生活家', desc: '首次度过一个完整的上海周末' },
   { id: 'ach_meet_10', name: '八面玲珑', desc: '累计结识 10 位上海滩人物' },
-  { id: 'ach_meet_12', name: '人脉通达', desc: '集齐 12 位人物，解锁非班底每 4 周恢复人情' },
+  { id: 'ach_meet_12', name: '人脉通达', desc: '集齐 12 位人物，解锁全体每周约见 2 次' },
   { id: 'ach_meet_24', name: '名流满座', desc: '累计结识 24 位上海滩人物' },
   { id: 'ach_lv5_npc', name: '生死之交', desc: '将任意一位人物亲密度提升至 Lv.5' },
   { id: 'ach_commission_1', name: '受人之托', desc: '完成首个来自人物的委托任务' },
@@ -178,9 +171,9 @@ export const achievements: readonly AchievementDef[] = [
   { id: 'ach_poker_flush', name: '同花顺手', desc: '牌局开出金花及以上牌型' },
   { id: 'ach_cards_10', name: '卡册初成', desc: '累计收集 10 种不同道具卡' },
   { id: 'ach_cards_30', name: '道具大师', desc: '累计收集 30 种不同道具卡' },
-  { id: 'ach_set_1', name: '行头齐备', desc: '三个栏位都穿戴上' },
-  { id: 'ach_set_4', name: '沪上名流', desc: '集齐 12 件行头' },
-  { id: 'ach_familiar_1', name: '地头蛇', desc: '同一城区到访五次' },
+  { id: 'ach_set_1', name: '行头齐备', desc: '凑齐任意 1 套城区装备套装' },
+  { id: 'ach_set_4', name: '沪上名流', desc: '集齐全部 4 套装备套装' },
+  { id: 'ach_familiar_1', name: '地头蛇', desc: '任意城区熟络度达到 5 次解锁隐藏场所' },
   { id: 'ach_city_5', name: '城市漫游', desc: '累计见识 5 个不同城市事件' },
   { id: 'ach_stat_50', name: '半步宗师', desc: '任意五维属性达到 50 门槛' },
   { id: 'ach_stat_100', name: '登峰造极', desc: '任意五维属性达到 100 满阶' },
@@ -195,9 +188,9 @@ export const achievementById = Object.fromEntries(
 ) as Record<string, AchievementDef>
 
 export const directoryBooks = [
-  { id: 'npcs', label: '人物册', reward: '集齐 12 人：非班底每 4 周恢复人情' },
+  { id: 'npcs', label: '人物册', reward: '集齐 12 人：全体人物每周可约见 2 次' },
   { id: 'cards', label: '道具卡册', reward: '集齐某品质全部卡：该品质出现权重 +10%' },
-  { id: 'gear', label: '装备册', reward: '集齐 12 件行头：解锁“沪上名流”勋章' },
-  { id: 'events', label: '城市事件册', reward: '记录六个城区见过的事情' },
+  { id: 'gear', label: '装备册', reward: '集齐 4 套装备：解锁“沪上名流”勋章' },
+  { id: 'events', label: '城市事件册', reward: '某区事件全见过：该区周末特色加成翻倍' },
   { id: 'achievements', label: '成就册', reward: '每 10 项成就：解锁 1 款手牌卡背皮肤' },
 ] as const

@@ -1,8 +1,0 @@
-.life-history { grid-column:1/-1; min-height:0; min-width:0; width:100%; display:flex; flex-direction:column; gap:4px; overflow:hidden; padding:6px; box-sizing:border-box; }
-.life-history svg { display:block; width:100%; min-height:55px; height:50%; max-height:190px; background:#101c18; }
-.life-history svg text { fill:#c9c4ad; font-size:12px; }
-.life-history svg [role=button] { cursor:pointer; }
-.life-log { overflow:auto; min-height:0; flex:1; }
-.life-log p { padding:4px; margin:0; border-bottom:1px solid #34423b; }
-.ending .edition { max-height:calc(96 * var(--vh)); overflow:auto; }
-.edition .life-history { height:200px; }

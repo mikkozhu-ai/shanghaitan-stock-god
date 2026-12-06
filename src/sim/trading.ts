@@ -1,12 +1,9 @@
-import { recordRelationship } from './relationships'
-import { passiveAmount } from './model'
-import { recordClose } from './reputation'
 import { TICKS, active, hasPassive, assetById, announce, clock, report, type Game, type Position, type Side, type Leverage } from './model'
 import type { Category } from '../content/assets'
 import { tradeTitleFor } from '../content/tradeTitles'
 import { activeSignalsFor } from './intel/signals'
 import { checkAchievements, grantAchievement, progressCommissions } from './bonds'
-import { commission, feeFactor, financeFactor } from './stats'
+import { commission, feeFactor, financeFactor, train } from './stats'
 import { BARS_PER_DAY, marketClosure } from './calendar'
 import { assetLiquidity, marketImpactRate } from './liquidity'
 
@@ -38,12 +35,12 @@ export function feeRate(g: Game, id: string, selling = false, notional = 0) {
   // 滑点按成交金额折算至交割费用，大单超过免冲击门槛时叠加平方根盘口冲击，免佣票豁免基础费用。
   const slippage = a.down ? 0 : a.vol * .012
   let rate = commission(g) + slippage * feeFactor(g)
-  if (hasPassive(g, 'stockFees') && ['cn', 'global'].includes(a.category)) rate *= 1 - passiveAmount(g, 'stockFees')
-  if (hasPassive(g, 'foreignDesk') && a.category === 'global') rate *= 1 - passiveAmount(g, 'foreignDesk')
-  if (hasPassive(g, 'consumerDesk') && a.category === 'cn' && ['食品饮料', '零售'].includes(a.sector)) rate *= 1 - passiveAmount(g, 'consumerDesk')
-  if (hasPassive(g, 'cryptoDesk') && id === 'cm4') rate *= 1 - passiveAmount(g, 'cryptoDesk')
-  if (hasPassive(g, 'auction') && a.category === 'alt' && !a.down) rate *= 1 - passiveAmount(g, 'auction')
-  if (hasPassive(g, 'artDesk') && selling && a.sector === '高端画作') rate *= 1 - passiveAmount(g, 'artDesk')
+  if (hasPassive(g, 'stockFees') && ['cn', 'global'].includes(a.category)) rate *= .85
+  if (hasPassive(g, 'foreignDesk') && a.category === 'global') rate *= .6
+  if (hasPassive(g, 'consumerDesk') && a.category === 'cn' && ['食品饮料', '零售'].includes(a.sector)) rate *= .7
+  if (hasPassive(g, 'cryptoDesk') && id === 'cm4') rate *= .5
+  if (hasPassive(g, 'auction') && a.category === 'alt' && !a.down) rate *= .5
+  if (hasPassive(g, 'artDesk') && selling && a.sector === '高端画作') rate *= .7
   return rate + impact
 }
 export function settleProtection(g: Game, id: string) {
@@ -64,14 +61,14 @@ export function beginProtection(g: Game, id: string) {
   const shield = g.effects.find(e => e.id === 'shield' && e.until > clock(g))
   const put = g.effects.find(e => e.id === 'put' && e.assetId === id && e.until > clock(g))
   const medical = hasPassive(g, 'medicalCover') && p?.side === 'long' && ['医药医疗', '医药'].includes(assetById[id].sector)
-  const rate = shield && (shield.budget ?? 0) > 0 ? .6 : put ? .5 : medical ? passiveAmount(g, 'medicalCover') : 0
+  const rate = shield && (shield.budget ?? 0) > 0 ? .6 : put ? .5 : medical ? .1 : 0
   if (rate) holding.protection = { price: g.quotes[id].price, qty: p?.qty ?? 1, rate, until: Math.min((Math.floor(clock(g) / TICKS) + 1) * TICKS, shield?.until ?? put?.until ?? Infinity) }
 }
 export function weeklyInterest(g: Game, p: Position, assetId?: string) {
   if (p.side === 'short' && active(g, 'vipSeat', 'global')) return 0
   if (p.side === 'short' && assetId && active(g, 'shortList', assetId)) return 0
   const base = p.interestBase - p.financing.reduce((v, f) => v + (f.until > clock(g) ? f.amount : 0), 0)
-  return Math.max(0, base) * (p.side === 'short' ? .004 * (1 - passiveAmount(g, 'shortDesk')) : .005) * financeFactor(g) / 4
+  return Math.max(0, base) * (p.side === 'short' ? .004 * (hasPassive(g, 'shortDesk') ? .5 : 1) : .005) * financeFactor(g) / 4
 }
 export function quoteOrder(g: Game, id: string, side: Side, lev: Leverage, size: Size, order?: { factor?: number; units?: number; free?: boolean }) {
   const a = assetById[id]
@@ -81,7 +78,7 @@ export function quoteOrder(g: Game, id: string, side: Side, lev: Leverage, size:
   if (blockEntry) factor = .95
   else if (side === 'long') {
     factor = order?.factor ?? 1
-    if (a.sector === '绝版卡牌' && hasPassive(g, 'cardPrice')) factor *= 1 - passiveAmount(g, 'cardPrice')
+    if (a.sector === '绝版卡牌' && hasPassive(g, 'cardPrice')) factor *= .97
   }
   const marketPrice = g.quotes[id].price
   const price = marketPrice * factor
@@ -137,15 +134,14 @@ export function trade(g: Game, id: string, side: Side, lev: Leverage, size: Size
   const financing = [...(old?.financing ?? [])]
   const total = qty + (old?.qty ?? 0)
   const dir = side === 'long' ? 1 : -1
-  const npcSig = old
+  const npcSig = old?.signalNpcId
     ? undefined
-    : activeSignalsFor(g, id, clock(g)).reverse().find(s => (s.source === 'npc' || s.source === 'field') && s.direction === dir && s.sourceId)
+    : activeSignalsFor(g, id, clock(g)).find(s => s.source === 'npc' && s.direction === dir && s.sourceId)
   g.positions[id] = {
     ...old, side, qty: total, entry: old ? (cost + old.qty * old.entry) / total : price, margin: (old?.margin ?? 0) + margin,
     interestBase: (old?.interestBase ?? 0) + amount, financing, openingFees: (old?.openingFees ?? 0) + fee,
     openedAt: old?.openedAt ?? clock(g),
-    signalId: old?.signalId ?? npcSig?.id,
-    signalNpcId: old?.signalNpcId ?? (npcSig?.source === 'npc' ? npcSig.sourceId : undefined),
+    signalNpcId: old?.signalNpcId ?? npcSig?.sourceId,
     peakPct: old?.peakPct ?? 0,
     troughPct: old?.troughPct ?? 0,
   }
@@ -165,19 +161,14 @@ export function trade(g: Game, id: string, side: Side, lev: Leverage, size: Size
     const value = Object.entries(g.positions).reduce((v, [key, p]) => v + (assetById[key].coupon && p.side === 'long' ? p.qty * g.quotes[key].price : 0), 0)
     g.milestones.fiPeak = Math.max(g.milestones.fiPeak, value)
   }
-  g.ledger.hadTrade = true
+  train(g, { wealth: 2 })
   report(g, a.name + (side === 'long' ? ' 买入 ' : ' 融券卖出 ') + qty + ' 单位')
   progressCommissions(g, { type: 'tickCheck' })
   return true
 }
-function recordSignalProfit(g: Game, holding: {signalId?: string; signalNpcId?: string}, profit: number) {
-  const signal = holding.signalId && g.signals.find(s => s.id === holding.signalId)
-  if (signal) signal.attributedProfit = (signal.attributedProfit ?? 0) + profit
-  if (profit > 0 && holding.signalNpcId && holding.signalId) recordRelationship(g,holding.signalNpcId,{ signal: holding.signalId })
-}
-export function closePosition(g: Game, id: string, forced: boolean | 'debt' = false, free = false, units?: number) {
+export function closePosition(g: Game, id: string, forced = false, free = false, units?: number) {
   const p = g.positions[id]
-  if (g.ended || !p || (forced !== 'debt' && !canExecute(g, id))) return
+  if (g.ended || !p || !canExecute(g, id)) return
   const qty = units ?? p.qty
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > p.qty) return
   const share = qty / p.qty
@@ -185,9 +176,9 @@ export function closePosition(g: Game, id: string, forced: boolean | 'debt' = fa
   const a = assetById[id], price = g.quotes[id].price
   const godProfit = ((p.godQty ?? 0) * price - (p.godCost ?? 0)) * (p.side === 'long' ? 1 : -1)
   let pnl = (profit(p, price) + Math.max(0, godProfit)) * share
-  if (pnl > 0 && p.side === 'short' && hasPassive(g, 'shortDesk')) pnl *= 1 + passiveAmount(g, 'shortDesk', 'shortProfit')
+  if (pnl > 0 && p.side === 'short' && hasPassive(g, 'shortDesk')) pnl *= 1.08
   if (pnl > 0 && p.side === 'long' && a.category === 'cn' && ['硬件', '制造业', '软件'].includes(a.sector)) {
-    if (hasPassive(g, 'techDesk')) pnl *= 1 + passiveAmount(g, 'techDesk')
+    if (hasPassive(g, 'techDesk')) pnl *= 1.06
     g.milestones.techProfit += pnl
   }
   if (a.category === 'global' && pnl > 0) g.milestones.foreignProfit += pnl
@@ -198,15 +189,11 @@ export function closePosition(g: Game, id: string, forced: boolean | 'debt' = fa
   const holdDays = Math.max(1, Math.ceil((clock(g) - (p.openedAt ?? clock(g))) / BARS_PER_DAY))
   const retPct = p.entry * qty > 0 ? (pnl / (p.entry * qty)) * 100 : 0
   const title = tradeTitleFor(retPct, holdDays, p.peakPct ?? retPct, p.troughPct ?? retPct)
-  g.ledger.hadTrade = true
-  const netProfit = pnl - fee - p.openingFees * share
-  if (netProfit > 0 && !g.outing.profitable.includes(id)) g.outing.profitable.push(id)
-  recordSignalProfit(g,p,netProfit)
-  const previousWin = g.ledger.bigWin
-  const bigWin = recordClose(g, netProfit, forced === true)
+  const worthNow = netWorth(g)
   g.ledger.trades ??= []
   g.ledger.trades.push({ assetId: id, assetName: a.name, side: p.side, pnl, retPct, holdDays })
   if (!free) {
+    const bigWin = pnl > 0 && worthNow > 0 && pnl >= worthNow * 0.1
     g.lastClose = {
       id: g.noticeId + 1,
       assetId: id,
@@ -240,15 +227,14 @@ export function closePosition(g: Game, id: string, forced: boolean | 'debt' = fa
     p.financing = p.financing.map(f => ({ ...f, amount: f.amount * keep, relaxedMargin: f.relaxedMargin * keep }))
     beginProtection(g, id)
   }
-  if (bigWin && !previousWin) g.worthHistory.push({week:g.week, worth:Math.round(netWorth(g)), event:'一战成名 · '+assetById[id].name})
-  report(g, a.name + (forced === 'debt' ? ' 负债变现' : forced ? ' 触及维持保证金，强制平仓' : g.positions[id] ? ' 已减仓' : ' 已平仓') + ' · 盈亏 ' + Math.round(pnl))
+  report(g, a.name + (forced ? ' 触及维持保证金，强制平仓' : g.positions[id] ? ' 已减仓' : ' 已平仓') + ' · 盈亏 ' + Math.round(pnl))
 }
 export function checkMargins(g: Game) {
   for (const [id, p] of Object.entries(g.positions)) {
     if (marketClosure(assetById[id].category, g)) continue
     if (p.side === 'long' && p.entry * p.qty <= p.margin + .01) continue
     const relax = p.financing.reduce((s, f) => s + (f.until > clock(g) ? f.relaxedMargin : 0), 0)
-    const line = (p.margin - .5 * relax) * .22 * (hasPassive(g, 'commodityMargin') && assetById[id].category === 'comm' ? 1 - passiveAmount(g, 'commodityMargin') : 1)
+    const line = (p.margin - .5 * relax) * .22 * (hasPassive(g, 'commodityMargin') && assetById[id].category === 'comm' ? .85 : 1)
     const cover = p.protection
     const insured = cover ? Math.max(0, (cover.price - g.quotes[id].price) * cover.qty * (p.side === 'long' ? 1 : -1)) * cover.rate : 0
     const protection = cover?.rate === .6 ? Math.min(insured, g.effects.find(e => e.id === 'shield')?.budget ?? 0) : insured
@@ -264,20 +250,19 @@ export function buyHome(g: Game, id: string, mortgage: boolean, factor = 1) {
   const concession = hasFamily || hasDown
   const price = g.quotes[id].price * factor
   const baseDown = hasFamily ? a.down * 0.5 : a.down - (hasDown ? .1 : 0)
-  const down = mortgage ? Math.max(.05, baseDown - passiveAmount(g, 'developer')) : 1
+  const down = mortgage ? Math.max(.05, baseDown - (hasPassive(g, 'developer') ? .05 : 0)) : 1
   const fee = concession || g.perks.fee ? 0 : price * feeRate(g, id)
   const payment = price * down + fee
   if (g.cash < payment) { announce(g, '现金不足以支付房款与佣金'); return false }
   const loan = price * (1 - down)
-  const sig = activeSignalsFor(g,id).reverse().find(s => s.source === 'npc' && s.direction === 1 && s.sourceId)
-  g.homes[id] = { signalId: sig?.id, signalNpcId: sig?.sourceId, openingFees: fee, godMode: active(g, 'godMode', id), basis: price, loan, principal: loan / 240, freeUntil: hasFamily ? clock(g) + 60 * BARS_PER_DAY : 0 }
+  g.homes[id] = { godMode: active(g, 'godMode', id), basis: price, loan, principal: loan / 240, freeUntil: hasFamily ? clock(g) + 60 * BARS_PER_DAY : 0 }
   beginProtection(g, id)
   g.cash -= payment; g.ledger.fees += fee
   g.ledger.realizedByCat[a.category] ??= 0
   if (!concession) delete g.perks.fee
   if (hasDown) delete g.perks.down
   if (hasFamily) delete g.perks.familyCheque
-  g.ledger.hadTrade = true
+  train(g, { wealth: 10 })
   report(g, a.name + ' 已完成交割')
   return true
 }
@@ -289,11 +274,6 @@ export function sellHome(g: Game, id: string) {
   if (g.cash + price - fee - h.loan < 0) return announce(g, '现金不足以结清贷款')
   settleProtection(g, id)
   g.cash += price - fee - h.loan + bonus
-  g.ledger.hadTrade = true
-  const netProfit = price - h.basis + bonus - fee - (h.openingFees ?? 0)
-  if (netProfit > 0 && !g.outing.profitable.includes(id)) g.outing.profitable.push(id)
-  recordSignalProfit(g,h,netProfit)
-  recordClose(g,netProfit,false)
   bookTrade(g, id, price - h.basis + bonus)
   g.ledger.fees += fee
   delete g.homes[id]

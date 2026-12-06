@@ -24,10 +24,6 @@
 .replacement {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .replacement button {display:grid;justify-items:center;gap:5px}
 .replacement .card-face {width:80px}
-.holdings-empty { display: grid; justify-items: center; gap: 8px; padding: 22px 12px 10px; color: var(--ink-2); text-align: center; }
-.holdings-empty .pixel-icon { width: 36px; height: 36px; color: var(--ink-3); }
-.holdings-empty b { font: 24px/1 var(--px); color: var(--ink); }
-.holdings-empty small { font: 14px/1.5 var(--sans); }
 @media(max-height:520px){
   .entry-figure {height:clamp(92px,calc(29 * var(--vh)),145px)}.origin-preview .radar {height:106px}
   .friends .face {width:20px;height:20px}.edition-lead .face {width:48px;height:48px}
