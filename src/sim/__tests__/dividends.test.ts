@@ -1,3 +1,4 @@
+import { quietLife } from '../lifeLine'
 import { expect, it } from 'vitest'
 import { assets } from '../../content/assets'
 import { dateAt } from '../calendar'
@@ -66,6 +67,7 @@ it('正常月结连续跨四年，十二月确认后换表；确认前后存读�
     return restore(saved)
   }
   while (years < 4) {
+    quietLife(g)
     const before = { ...g.dividendRates }
     nextMonth(g)
     expect(g.dividendRates).toEqual(before)

@@ -1,20 +1,27 @@
+import { introductionTargets, introductionReason, scheduleOf } from '../sim/introductions'
+import { stopLabel } from '../sim/outingClock'
+import { venueById } from '../content/places'
+import { Dialog } from './Dialog'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { circles } from '../content/growth'
 import { beatOf, topicMeta } from '../content/beats'
 import { places } from '../content/places'
 import { npcById, type NpcTier } from '../content/roster'
 import { greetingLines, pickByHash } from '../content/rumorLines'
 import { accuracyFor, playerBeatHoldings, rumorHash } from '../sim/intel/rumor'
 import { assetById, type Game } from '../sim/model'
-import { isNpcOnCooldown, npcTopicsUsedThisWeek } from '../sim/social'
-import { hasStatUnlock, weeklyMeetingsCap } from '../sim/statUnlocks'
-import { trainingMultiplier } from '../sim/stats'
+import { cardReason, crewCost, favorCap, intimacyHint, mealPrice, mealReason } from '../sim/relationships'
+import { socialRules } from '../content/social'
+import { passiveStrength } from '../sim/model'
+import type { PassiveEffect } from '../content/roster'
+import { hasStatUnlock } from '../sim/statUnlocks'
 import { Empty } from './Empty'
 import { change, percent, tone } from './format'
 import { faceBoxImgStyle } from './format'
 import { IntelCard } from './IntelCard'
 import { ListRow } from './ListRow'
 import { PanelShell } from './PanelShell'
-import { rankNames, statNames } from './Visuals'
+import { rankNames } from './Visuals'
 import type { Send } from './Workspace'
 
 const tierWeight: Record<NpcTier, number> = { red: 5, gold: 4, purple: 3, blue: 2, normal: 1 }
@@ -70,6 +77,8 @@ export function ActionPanel({
   onIntelCollected?: () => void
   reduced?: boolean
 }) {
+  const [introducing,setIntroducing] = useState(false)
+  const [replaceId, setReplaceId] = useState('')
   const [filterByDesk, setFilterByDesk] = useState(false)
   const [pickingTopic, setPickingTopic] = useState<number | null>(null)
   const [activeMeetingId, setActiveMeetingId] = useState<number | null>(null)
@@ -77,15 +86,12 @@ export function ActionPanel({
   const seenMeetingRef = useRef<number>(g.lastMeeting?.id ?? 0)
   const flyTimerRef = useRef<number | null>(null)
 
-  // T026 §2.1：面板打开时冻结排序，约见进入冷却只改变行样式，绝不重新排序跳走
+  // T026 §2.1：面板打开时冻结排序，人情变化只改变行样式，绝不重新排序跳走
   const contactKeysSig = Object.keys(g.contacts).sort().join(',')
   const frozenOrder = useMemo(() => {
     return Object.keys(g.contacts)
       .filter(id => npcById[id])
       .sort((a, b) => {
-        const ca = isNpcOnCooldown(g, a) ? 1 : 0
-        const cb = isNpcOnCooldown(g, b) ? 1 : 0
-        if (ca !== cb) return ca - cb
         const ta = tierWeight[npcById[a].tier]
         const tb = tierWeight[npcById[b].tier]
         if (ta !== tb) return tb - ta
@@ -133,9 +139,12 @@ export function ActionPanel({
   const activeNpcId = contacts.includes(selectedNpcId) ? selectedNpcId : (contacts[0] ?? '')
   const npc = activeNpcId ? npcById[activeNpcId] : undefined
   const intimacy = npc ? g.contacts[npc.id] ?? 1 : 0
-  const onCooldown = npc ? isNpcOnCooldown(g, npc.id) : false
-  const usedTopics = npc ? npcTopicsUsedThisWeek(g, npc.id) : []
-  const cap = weeklyMeetingsCap(g)
+  const full = !g.crew.includes(activeNpcId) && g.crew.length === circles[g.circle].seats
+  const outgoing = g.crew.includes(replaceId) ? replaceId : g.crew[0]
+  const crewIds = g.crew.includes(activeNpcId) ? g.crew.filter(id => id !== activeNpcId)
+    : full ? g.crew.map(id => id === outgoing ? activeNpcId : id) : [...g.crew, activeNpcId]
+  const adjustment = crewCost(g, crewIds)
+  const favorDots = (id: string) => '●'.repeat(g.favor[id] ?? 0) + '○'.repeat(Math.max(0, favorCap(g) - (g.favor[id] ?? 0)))
   const beat = npc ? beatOf(npc.id) : []
   const heldInBeat = npc ? playerBeatHoldings(g, npc.id) : []
   const rec = npc ? g.npcRecord[npc.id] : undefined
@@ -164,7 +173,7 @@ export function ActionPanel({
   }
 
   function handleTopicClick(topicIndex: number) {
-    if (!npc || onCooldown || usedTopics.includes(topicIndex)) return
+    if (!npc || !g.favor[npc.id]) return
     const meta = topicMeta[topicIndex]
     if (meta.id === 'rumor') {
       dispatchTopic(topicIndex)
@@ -195,18 +204,17 @@ export function ActionPanel({
   const scene = places.find(p => p.name === npc?.district)?.scene ?? places[0].scene
   // CSS 变量里的相对 url() 会按样式表所在目录解析（打包后是 /assets/），所以这里先换成绝对地址
   const sceneUrl = typeof document === 'undefined' ? scene : new URL(scene, document.baseURI).href
-  const xpGain = Math.round(10 * trainingMultiplier(g))
   const pickList = pickingTopic === 2 ? heldInBeat : pickingTopic === 0 ? beat : []
   const feedbackLine = deliveredMeeting && npc
     ? [
       deliveredMeeting.energySpent ? `-${deliveredMeeting.energySpent}⚡` : '免精力',
-      ...npc.focusStats.map(k => `${statNames[k]} +${deliveredMeeting.xpGain}`),
-      deliveredMeeting.intimacyGain > 0 ? `亲密 +${deliveredMeeting.intimacyGain}` : '',
+      '人情 −1',
+      deliveredMeeting.intimacyGain ? '晋为' + socialRules.levels[intimacy-1] : '',
     ].filter(Boolean).join('　')
     : undefined
 
   return (
-    <PanelShell g={g} kind="action" title="约见" banner={scene} close={close}>
+    <PanelShell g={g} kind="action" title="行动" banner={scene} close={close}>
       <nav className="panel-list action-contact-list" aria-label="联络人列表">
         <button
           type="button"
@@ -222,18 +230,17 @@ export function ActionPanel({
         {contacts.length ? contacts.map(id => {
           const r = npcById[id]
           const lv = g.contacts[id]
-          const cd = isNpcOnCooldown(g, id)
           const nr = g.npcRecord[id]
           const hitText = nr && nr.total > 0 ? ` · 命中 ${nr.hit}/${nr.total}` : ''
           return (
-            <div key={id} className={`contact-wrap tier-bar-${r.tier}${cd ? ' is-cooldown' : ''}`}>
+            <div key={id} className={`contact-wrap tier-bar-${r.tier}`}>
               <ListRow
                 icon={<img src={r.portrait} alt="" style={faceBoxImgStyle(r.faceBox)} />}
                 selected={activeNpcId === id}
                 unread={unreadReviews.has(id)}
                 title={r.name}
-                subtitle={`Lv.${lv}${hitText}`}
-                info={cd ? '已约' : rankNames[r.tier]}
+                subtitle={`${socialRules.levels[lv-1]} · ${favorDots(id)}${hitText}`}
+                info={g.crew.includes(id) ? '班底' : rankNames[r.tier]}
                 onClick={() => {
                   setSelectedNpcId(id)
                   setPickingTopic(null)
@@ -267,9 +274,10 @@ export function ActionPanel({
               <div className="meeting-stats-row">
                 <span>亲密 Lv.{intimacy} {'▮'.repeat(intimacy) + '▯'.repeat(5 - intimacy)}</span>
                 <span>命中 {rec && rec.total > 0 ? `${rec.hit}/${rec.total}` : '—'}</span>
-                {cap > 1 && <span className="meet-cap-tag">本周可聊 {Math.max(0, cap - usedTopics.length)}/{cap}</span>}
-                <small className={`stat-tag-${npc.focusStats[0]}`}>{npc.focusStats.map(k => `${statNames[k]}+${xpGain}`).join(' · ')}</small>
+                <span>{intimacyHint(g, npc.id)} · 人情 {favorDots(npc.id)}</span>
+                <span>{npc.passiveDesc}（现在 {Math.round(passiveStrength(g, npc.passiveEffect as PassiveEffect) * 100)}%）</span>
               </div>
+              <small className="schedule-line">出没 · {scheduleOf(g,npc.id).map(s=>stopLabel(s)+' '+venueById[s.venueId].name).join(' / ')}</small>
               <div className="meeting-beats" aria-label="人物圈子标的">
                 <small>圈子</small>
                 {beat.map(id => {
@@ -292,9 +300,9 @@ export function ActionPanel({
 
           <div
             className="dialogue-box"
-            role="button"
-            tabIndex={0}
-            onClick={typed.finish}
+            role={typed.done ? undefined : 'button'}
+            tabIndex={typed.done ? undefined : 0}
+            onClick={typed.done ? undefined : typed.finish}
             onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') typed.finish() }}
             title={typed.done ? undefined : '点击立即显示全文'}
           >
@@ -308,31 +316,45 @@ export function ActionPanel({
             {topicMeta.map((meta, idx) => {
               const locked = intimacy < meta.unlockLevel
               const noHolding = meta.id === 'risk' && !heldInBeat.length
-              const topicDone = usedTopics.includes(idx)
-              const disabled = locked || noHolding || onCooldown || topicDone || g.energy < 1
+              const noFavor = !g.favor[npc.id]
+              const disabled = locked || noHolding || noFavor || g.energy < 1
               const conf = Math.round(accuracyFor(npc.tier, intimacy, meta.id) * 100)
               const sub = locked
                 ? `需亲密 Lv.${meta.unlockLevel}`
                 : noHolding
                   ? `先在${npc.name}圈子建仓`
-                  : topicDone || onCooldown
-                    ? '本周已聊'
+                  : noFavor
+                    ? '人情不足，可请客或办委托'
                     : `可信度 ${conf}% · ${meta.windowLabel}`
               return (
-                <ListRow
-                  key={meta.id}
-                  selected={pickingTopic === idx}
-                  disabled={disabled}
-                  title={locked ? `${meta.label} 🔒` : `${meta.label} · 1⚡`}
-                  subtitle={sub}
-                  onClick={() => handleTopicClick(idx)}
-                />
+                <button className="px-raised" key={meta.id} title={sub} aria-pressed={pickingTopic===idx} disabled={disabled} onClick={()=>handleTopicClick(idx)}>
+                  <b>{meta.label}</b><small>{locked || noHolding || noFavor ? sub : '1⚡ · 1人情'}</small>
+                </button>
               )
             })}
           </div>
 
+          <div className="social-actions">
+            <button className="px-raised" disabled={!!mealReason(g,npc.id)} onClick={() => send({type:'TREAT_MEAL',npcId:npc.id})}>
+              请客 · 1⚡ · ¥{mealPrice(g,npc.id)}{mealReason(g,npc.id) && <small>{g.phase==='trading'?'收盘后可请':mealReason(g,npc.id)}</small>}</button>
+            {npc.unlockedCardId && <button className="px-raised" disabled={!!cardReason(g,npc.id)} onClick={() => send({type:'REQUEST_CARD',npcId:npc.id})}>
+              请他出手 · {cardReason(g,npc.id) || '3人情'}</button>}
+            {full && <select aria-label="选择换出的班底成员" value={outgoing} onChange={e => setReplaceId(e.target.value)}>
+              {g.crew.map(id => <option value={id} key={id}>换出 {npcById[id].name}</option>)}</select>}
+            <button className="px-raised" disabled={!!adjustment.reason} onClick={() => send({ type:'SET_CREW',ids:crewIds })}>
+              {g.crew.includes(npc.id) ? '移出班底' : '加入班底'} · {adjustment.reason || (adjustment.energy ? adjustment.energy + '⚡ + 1人情' : '免费')}</button>
+          </div>
+          {intimacy>=3 && <button className="px-raised intro-button" onClick={()=>setIntroducing(true)}>托他引荐 · 2人情</button>}
+          {introducing && <Dialog title="托他引荐" close={()=>setIntroducing(false)}>
+            {introductionTargets(npc.id).filter(n=>!g.contacts[n.id]).length===0 && <p>这个圈子的人你已经认识了。</p>}
+            {introductionTargets(npc.id).filter(n=>!g.contacts[n.id]).map(n=>{
+              const reason=introductionReason(g,npc.id,n.id)
+              return <button key={n.id} className="px-raised intro-target" disabled={!!reason} onClick={()=>send({type:'INTRODUCE',host:npc.id,npcId:n.id})}>
+                {n.name} · {n.role} · {reason || '约饭 · 2人情'}</button>
+            })}
+          </Dialog>}
           {pickingTopic !== null && pickList.length > 1 && (
-            <div className="asset-picker" role="group" aria-label="选择要聊的标的">
+            <Dialog title="选择要聊的标的" close={()=>setPickingTopic(null)}><div className="asset-picker">
               <small>选择标的（{topicMeta[pickingTopic].label}）：</small>
               <div className="asset-picker-cards">
                 {pickList.map(id => {
@@ -351,7 +373,7 @@ export function ActionPanel({
                   )
                 })}
               </div>
-            </div>
+            </div></Dialog>
           )}
 
           {deliveredSignal && (

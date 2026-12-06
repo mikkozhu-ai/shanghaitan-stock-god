@@ -1,9 +1,10 @@
 {
   "name": "shanghaitan-stock-god",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.3.0",
   "type": "module",
   "scripts": {
+    "balance:social": "node --input-type=module -e \"import { runnerImport } from 'vite'; await runnerImport('./scripts/balance/social.ts')\"",
     "dev": "vite --configLoader runner",
     "build": "tsc -b && vite build --configLoader runner",
     "preview": "vite preview --configLoader runner",

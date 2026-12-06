@@ -1,3 +1,5 @@
+import type { OutingSlot } from './outing'
+import { growth } from './growth'
 import { scenes } from './scenes'
 import { buildStatRuleText } from './statUnlocks'
 
@@ -5,11 +7,11 @@ export interface FiveStats { background: number; ability: number; wealth: number
 export type Stat = keyof FiveStats
 export const statKeys = ['background', 'ability', 'wealth', 'charm', 'vitality'] as const
 export const statRules: Record<Stat, string> = {
-  background: buildStatRuleText('background'),
-  ability: buildStatRuleText('ability'),
-  wealth: buildStatRuleText('wealth'),
-  charm: buildStatRuleText('charm'),
-  vitality: buildStatRuleText('vitality'),
+  background: '出身底子、人脉、声望合计。' + buildStatRuleText('background'),
+  ability: '修炼积累经验，突破需结业、投资战绩与预判。' + buildStatRuleText('ability'),
+  wealth: '按净资产对数换算。' + buildStatRuleText('wealth'),
+  charm: '修炼积累经验，突破需熟人、委托与深交。' + buildStatRuleText('charm'),
+  vitality: '修炼积累经验，突破需连续运动与半程马拉松。' + buildStatRuleText('vitality'),
 }
 
 /** 旧版 6 店铺类型 ID（保留给 roster.ts 的 encounterPlace 风格加权与旧存档迁移） */
@@ -57,26 +59,18 @@ export function normalizeDistrict(id: string): DistrictId {
 /** 兼容引用：指向六大城区 */
 export const places = districts
 
-export type VenueKind = 'train' | 'social' | 'rest' | 'shop' | 'night'
+export type VenueKind = 'train' | 'social' | 'rest' | 'shop' | 'night' | 'game'
 export const venueKindLabels: Record<VenueKind, string> = {
   train: '修炼',
   social: '社交',
   rest: '休整',
   shop: '商店',
-  night: '夜场',
+  night: '夜场', game: '对局',
 }
-export const venueEncounterMul: Record<VenueKind, number> = {
-  train: 1.0,
-  social: 1.6,
-  rest: 0.5,
-  shop: 0.8,
-  night: 1.3,
-}
-
-export type VenueSpecial = 'freeSwap' | 'houseRumor' | 'artDiscountRoll'
+export type VenueSpecial = 'freeSwap' | 'artDiscountRoll'
 export interface VenueRequire {
-  netWorth?: number
   ability?: number
+  vitality?: number
 }
 export interface Venue {
   id: string
@@ -87,11 +81,11 @@ export interface Venue {
   energy: number
   xp: Partial<FiveStats>
   recover: number
-  encounterMul: number
-  nightOnly?: boolean
-  limit?: 'day' | 'month'
+  hours: readonly OutingSlot[]
+  circle: number
+  exercise?: boolean
+  limit?: 'week' | 'month'
   require?: VenueRequire
-  minTier?: 'purple'
   shopId?: ShopId
   special?: VenueSpecial
   effectDesc: string
@@ -100,91 +94,64 @@ export interface Venue {
 }
 
 export type ShopId = 'bundBoutique' | 'jinganMall' | 'geekShop' | 'tennisClub'
-export type EquipmentSetId = 'bundGent' | 'jinganElite' | 'zhangjiangGeek' | 'qiantanSport'
-
-export interface Equipment {
-  id: string
-  name: string
-  price: number
-  bonus: Partial<FiveStats>
-  shopId: ShopId
-  setId: EquipmentSetId
-  /** 装备专属像素立绘路径（位于 public/art/gear/） */
-  art: string
+export type GearSlot = 'clothing' | 'accessory' | 'carry'
+export const gearSlots = { clothing: '衣着', accessory: '配饰', carry: '随身' } as const
+export interface Equipment { id: string; name: string; price: number; shopId: ShopId; slot: GearSlot; effect: string; art: string }
+function gear(id: string, name: string, price: number, shopId: ShopId, slot: GearSlot, effect: string): Equipment {
+  return { id, name, price, shopId, slot, effect, art: `./art/gear/${id}.png` }
 }
-
-export interface EquipmentSet {
-  id: EquipmentSetId
-  name: string
-  shopId: ShopId
-  items: readonly [string, string, string]
-  desc: string
-}
-
-function gear(
-  id: string,
-  name: string,
-  price: number,
-  bonus: Partial<FiveStats>,
-  shopId: ShopId,
-  setId: EquipmentSetId,
-): Equipment {
-  return { id, name, price, bonus, shopId, setId, art: `./art/gear/${id}.png` }
-}
-
 export const equipment: readonly Equipment[] = [
-  // 外滩源买手店（外滩绅士）
-  gear('suit', '定制西装', 7200, { background: 3, charm: 2 }, 'bundBoutique', 'bundGent'),
-  gear('pen', '签字金笔', 4800, { background: 2, ability: 1 }, 'bundBoutique', 'bundGent'),
-  gear('case', '鳄鱼皮公文包', 12000, { background: 4 }, 'bundBoutique', 'bundGent'),
-  // 静安寺高级商场（静安名流）
-  gear('coat', '高定风衣', 8800, { charm: 5 }, 'jinganMall', 'jinganElite'),
-  gear('brooch', '海派胸针', 3600, { charm: 3 }, 'jinganMall', 'jinganElite'),
-  gear('wallet', '黑卡夹', 5000, { wealth: 3 }, 'jinganMall', 'jinganElite'),
-  // 张江极客装备店（张江极客）
-  gear('headphones', '降噪耳机', 3200, { ability: 3 }, 'geekShop', 'zhangjiangGeek'),
-  gear('loupe', '鉴宝放大镜', 1800, { ability: 2 }, 'geekShop', 'zhangjiangGeek'),
-  gear('band', '训练腕带', 1200, { vitality: 1, ability: 1 }, 'geekShop', 'zhangjiangGeek'),
-  // 前滩网球俱乐部内购（前滩运动）
-  gear('watch', '机械腕表', 18000, { wealth: 5 }, 'tennisClub', 'qiantanSport'),
-  gear('shoes', '缓震跑鞋', 1500, { vitality: 2 }, 'tennisClub', 'qiantanSport'),
-  gear('racket', '碳纤维球拍', 2800, { vitality: 3 }, 'tennisClub', 'qiantanSport'),
-] as const
-
+  gear('suit', '定制西装', 7200, 'bundBoutique', 'clothing', '引荐成功率 +10%'),
+  gear('pen', '签字金笔', 4800, 'bundBoutique', 'accessory', '委托声望 +1'),
+  gear('case', '鳄鱼皮公文包', 12000, 'bundBoutique', 'carry', '陆家嘴、外滩调研准确度 +10%'),
+  gear('coat', '高定风衣', 8800, 'jinganMall', 'clothing', '搭话成功率 +8%'),
+  gear('brooch', '海派胸针', 3600, 'jinganMall', 'accessory', '请客有 25% 概率多得 1 人情'),
+  gear('wallet', '黑卡夹', 5000, 'jinganMall', 'carry', '场所消费 −10%'),
+  gear('headphones', '降噪耳机', 3200, 'geekShop', 'carry', '能力修炼经验 +20%'),
+  gear('loupe', '鉴宝放大镜', 1800, 'geekShop', 'carry', '梧桐区与卡店调研准确度 +10%'),
+  gear('band', '训练腕带', 1200, 'geekShop', 'accessory', '每周第二次修炼保留 80% 经验'),
+  gear('watch', '机械腕表', 18000, 'tennisClub', 'accessory', '凌晨出门照常恢复精力'),
+  gear('shoes', '缓震跑鞋', 1500, 'tennisClub', 'clothing', '运动体力经验 +25%'),
+  gear('racket', '碳纤维球拍', 2800, 'tennisClub', 'carry', '运动场所熟人人情额外 +1'),
+]
 export const equipmentById = Object.fromEntries(equipment.map(e => [e.id, e])) as Record<string, Equipment>
-
-export const equipmentSets: readonly EquipmentSet[] = [
-  { id: 'bundGent', name: '外滩绅士', shopId: 'bundBoutique', items: ['suit', 'pen', 'case'], desc: '私行晚宴门槛降到 ¥100 万；声望每月 +1' },
-  { id: 'jinganElite', name: '静安名流', shopId: 'jinganMall', items: ['coat', 'brooch', 'wallet'], desc: '所有场所消费再减 10%' },
-  { id: 'zhangjiangGeek', name: '张江极客', shopId: 'geekShop', items: ['headphones', 'loupe', 'band'], desc: '修炼类场所经验 +20%' },
-  { id: 'qiantanSport', name: '前滩运动', shopId: 'tennisClub', items: ['watch', 'shoes', 'racket'], desc: '每月精力上限 +1' },
-] as const
 
 export const venues: readonly Venue[] = [
   // 外滩
-  { id: 'teaTalk', districtId: 'bund', kind: 'social', name: '老茶楼听茶话市', price: 240, energy: 1, xp: { background: 10 }, recover: 0, encounterMul: 1.6, effectDesc: '背景 +10', stylePlace: 'tea' },
-  { id: 'bundBoutique', districtId: 'bund', kind: 'shop', name: '外滩源买手店', price: 0, energy: 1, xp: {}, recover: 0, encounterMul: 0.8, shopId: 'bundBoutique', effectDesc: '西装 / 金笔 / 公文包', stylePlace: 'mall' },
-  { id: 'jazzBar', districtId: 'bund', kind: 'night', name: '和平饭店爵士吧', price: 1200, energy: 1, xp: { charm: 12, background: 6 }, recover: 0, encounterMul: 1.3, nightOnly: true, effectDesc: '魅力 +12 · 背景 +6', stylePlace: 'tea' },
+  { id: 'teaTalk', districtId: 'bund', kind: 'social', name: '老茶楼听茶话市', price: 240, energy: 1, xp: growth.venueXp.teaTalk, recover: 0, circle: 0, hours: ['evening', 'weekend'], effectDesc: '', stylePlace: 'tea' },
+  { id: 'bundBoutique', districtId: 'bund', kind: 'shop', name: '外滩源买手店', price: 0, energy: 1, xp: {}, recover: 0, circle: 1, hours: ['evening', 'weekend'], shopId: 'bundBoutique', effectDesc: '西装 / 金笔 / 公文包', stylePlace: 'mall' },
+  { id: 'jazzBar', districtId: 'bund', kind: 'night', name: '和平饭店爵士吧', price: 1200, energy: 1, xp: growth.venueXp.jazzBar, recover: 0, circle: 1, hours: ['evening', 'weekend'], effectDesc: '', stylePlace: 'tea' },
   // 陆家嘴
-  { id: 'coffee', districtId: 'lujiazui', kind: 'social', name: '金融咖啡圆桌', price: 80, energy: 1, xp: { ability: 6, charm: 6 }, recover: 0, encounterMul: 1.6, effectDesc: '能力 +6 · 魅力 +6', stylePlace: 'cafe' },
-  { id: 'cfaNight', districtId: 'lujiazui', kind: 'train', name: '陆家嘴夜校·CFA', price: 1800, energy: 2, xp: { ability: 28 }, recover: 0, encounterMul: 1.0, effectDesc: '能力 +28', stylePlace: 'school' },
-  { id: 'privateBanquet', districtId: 'lujiazui', kind: 'social', name: '私行闭门晚宴', price: 6800, energy: 1, xp: { wealth: 10, background: 10 }, recover: 0, encounterMul: 1.6, require: { netWorth: 2_000_000 }, minTier: 'purple', effectDesc: '财力 +10 · 背景 +10 · 仅抽紫卡以上', stylePlace: 'mall' },
+  { id: 'coffee', districtId: 'lujiazui', kind: 'social', name: '金融咖啡圆桌', price: 80, energy: 1, xp: growth.venueXp.coffee, recover: 0, circle: 0, hours: ['dawn', 'weekend'], effectDesc: '', stylePlace: 'cafe' },
+  { id: 'cfaNight', districtId: 'lujiazui', kind: 'train', name: '陆家嘴夜校·CFA', price: 1800, energy: 2, xp: growth.venueXp.cfaNight, recover: 0, circle: 0, hours: ['evening', 'weekend'], effectDesc: '', stylePlace: 'school' },
+  { id: 'privateBanquet', districtId: 'lujiazui', kind: 'social', name: '私行闭门晚宴', price: 6800, energy: 1, xp: growth.venueXp.privateBanquet, recover: 0, circle: 2, hours: ['evening'], effectDesc: '私行客户交流会', stylePlace: 'mall' },
   // 静安寺
-  { id: 'jinganMall', districtId: 'jingan', kind: 'shop', name: '高级商场', price: 0, energy: 1, xp: {}, recover: 0, encounterMul: 0.8, shopId: 'jinganMall', effectDesc: '风衣 / 胸针 / 黑卡夹', stylePlace: 'mall' },
-  { id: 'templeIncense', districtId: 'jingan', kind: 'rest', name: '静安寺上香', price: 100, energy: 0, xp: {}, recover: 2, encounterMul: 0.5, limit: 'month', special: 'freeSwap', effectDesc: '精力 +2 · 下次商K/牌局保底对子', stylePlace: 'gallery' },
-  { id: 'schoolHouseTour', districtId: 'jingan', kind: 'social', name: '学区房看房团', price: 0, energy: 1, xp: {}, recover: 0, encounterMul: 1.6, special: 'houseRumor', effectDesc: '免费得一条上海房产传闻', stylePlace: 'mall' },
+  { id: 'jinganMall', districtId: 'jingan', kind: 'shop', name: '高级商场', price: 0, energy: 1, xp: {}, recover: 0, circle: 0, hours: ['evening', 'weekend'], shopId: 'jinganMall', effectDesc: '风衣 / 胸针 / 黑卡夹', stylePlace: 'mall' },
+  { id: 'templeIncense', districtId: 'jingan', kind: 'rest', name: '静安寺上香', price: 100, energy: 0, xp: {}, recover: 2, circle: 0, hours: ['dawn', 'weekend'], limit: 'month', special: 'freeSwap', effectDesc: '精力 +2 · 下次商K/牌局保底对子', stylePlace: 'gallery' },
+  { id: 'schoolHouseTour', districtId: 'jingan', kind: 'social', name: '学区房看房团', price: 0, energy: 1, xp: growth.venueXp.schoolHouseTour, recover: 0, circle: 0, hours: ['weekend'], effectDesc: '随团看房', stylePlace: 'mall' },
   // 梧桐区
-  { id: 'villaTea', districtId: 'wutong', kind: 'social', name: '老洋房下午茶', price: 420, energy: 1, xp: { background: 8, charm: 6 }, recover: 0, encounterMul: 1.6, effectDesc: '背景 +8 · 魅力 +6', stylePlace: 'tea' },
-  { id: 'alleyWonton', districtId: 'wutong', kind: 'rest', name: '弄堂菜场+小馄饨', price: 35, energy: 0, xp: { vitality: 3 }, recover: 1, encounterMul: 0.5, limit: 'day', effectDesc: '精力 +1 · 体力 +3', stylePlace: 'tea' },
-  { id: 'antiqueMarket', districtId: 'wutong', kind: 'train', name: '古玩市集淘货', price: 600, energy: 1, xp: { ability: 10 }, recover: 0, encounterMul: 1.0, special: 'artDiscountRoll', effectDesc: '能力 +10 · 10% 得八五折扫货', stylePlace: 'gallery' },
+  { id: 'villaTea', districtId: 'wutong', kind: 'social', name: '老洋房下午茶', price: 420, energy: 1, xp: growth.venueXp.villaTea, recover: 0, circle: 1, hours: ['evening', 'weekend'], effectDesc: '', stylePlace: 'tea' },
+  { id: 'alleyWonton', districtId: 'wutong', kind: 'rest', name: '弄堂菜场+小馄饨', price: 35, energy: 0, xp: growth.venueXp.alleyWonton, recover: 1, circle: 0, hours: ['dawn', 'weekend'], limit: 'week', effectDesc: '精力 +1', stylePlace: 'tea' },
+  { id: 'antiqueMarket', districtId: 'wutong', kind: 'train', name: '古玩市集淘货', price: 600, energy: 1, xp: growth.venueXp.antiqueMarket, recover: 0, circle: 0, hours: ['dawn', 'weekend'], special: 'artDiscountRoll', effectDesc: '10% 得八五折扫货', stylePlace: 'gallery' },
   // 张江
-  { id: 'techSalon', districtId: 'zhangjiang', kind: 'social', name: '科技园技术沙龙', price: 0, energy: 1, xp: { ability: 10 }, recover: 0, encounterMul: 1.6, effectDesc: '能力 +10', stylePlace: 'school' },
-  { id: 'hackathon', districtId: 'zhangjiang', kind: 'train', name: '周末黑客松', price: 200, energy: 3, xp: { ability: 45, vitality: -5 }, recover: 0, encounterMul: 1.0, require: { ability: 30 }, effectDesc: '能力 +45 · 体力 −5', stylePlace: 'school' },
-  { id: 'geekShop', districtId: 'zhangjiang', kind: 'shop', name: '极客装备店', price: 0, energy: 1, xp: {}, recover: 0, encounterMul: 0.8, shopId: 'geekShop', effectDesc: '耳机 / 放大镜 / 腕带', stylePlace: 'school' },
+  { id: 'techSalon', districtId: 'zhangjiang', kind: 'social', name: '科技园技术沙龙', price: 0, energy: 1, xp: growth.venueXp.techSalon, recover: 0, circle: 0, hours: ['evening', 'weekend'], effectDesc: '', stylePlace: 'school' },
+  { id: 'hackathon', districtId: 'zhangjiang', kind: 'train', name: '周末黑客松', price: 200, energy: 3, xp: growth.venueXp.hackathon, recover: 0, circle: 0, hours: ['weekend'], require: { ability: 30 }, effectDesc: '', stylePlace: 'school' },
+  { id: 'geekShop', districtId: 'zhangjiang', kind: 'shop', name: '极客装备店', price: 0, energy: 1, xp: {}, recover: 0, circle: 0, hours: ['evening', 'weekend'], shopId: 'geekShop', effectDesc: '耳机 / 放大镜 / 腕带', stylePlace: 'school' },
   // 前滩
-  { id: 'training', districtId: 'qiantan', kind: 'train', name: '滨江健身', price: 160, energy: 1, xp: { vitality: 15 }, recover: 0, encounterMul: 1.0, effectDesc: '体力 +15', stylePlace: 'gym' },
-  { id: 'tennisClub', districtId: 'qiantan', kind: 'social', name: '网球俱乐部', price: 900, energy: 1, xp: { vitality: 8, wealth: 6 }, recover: 0, encounterMul: 1.6, shopId: 'tennisClub', effectDesc: '体力 +8 · 财力 +6 · 含内购装备', stylePlace: 'gym' },
-  { id: 'privateCuisine', districtId: 'qiantan', kind: 'rest', name: '本帮私房菜', price: 680, energy: 0, xp: {}, recover: 3, encounterMul: 0.5, limit: 'day', effectDesc: '精力 +3（每日限 1 次）', stylePlace: 'tea' },
+  { id: 'halfMarathon', districtId: 'qiantan', kind: 'train', name: '滨江半程马拉松', price: growth.marathon.price, energy: growth.marathon.energy, xp: { vitality: growth.marathon.xp }, recover: 0, circle: 0, hours: ['weekend'], exercise: true, limit: 'month', require: { vitality: growth.marathon.minVitality }, effectDesc: '按城市日历开跑', stylePlace: 'gym' },
+  { id: 'training', districtId: 'qiantan', kind: 'train', name: '滨江健身', price: 160, energy: 1, exercise: true, xp: growth.venueXp.training, recover: 0, circle: 0, hours: ['dawn', 'evening', 'weekend'], effectDesc: '', stylePlace: 'gym' },
+  { id: 'tennisClub', districtId: 'qiantan', kind: 'social', name: '网球俱乐部', price: 900, energy: 1, exercise: true, xp: growth.venueXp.tennisClub, recover: 0, circle: 1, hours: ['dawn', 'weekend'], shopId: 'tennisClub', effectDesc: '含内购装备', stylePlace: 'gym' },
+  { id: 'privateCuisine', districtId: 'qiantan', kind: 'rest', name: '本帮私房菜', price: 680, energy: 0, xp: {}, recover: 2, circle: 1, hours: ['evening', 'weekend'], limit: 'week', effectDesc: '精力 +2（每周一次）', stylePlace: 'tea' },
+  { id: 'shiliupuNight', districtId: 'bund', kind: 'night', name: '十六铺码头夜市', price: 320, energy: 1, xp: growth.venueXp.shiliupuNight, recover: 0, circle: 0, hours: ['evening', 'dawn'], effectDesc: '', stylePlace: 'tea' },
+  { id: 'ifcSkyLounge', districtId: 'lujiazui', kind: 'social', name: '国金天台酒廊', price: 980, energy: 1, xp: growth.venueXp.ifcSkyLounge, recover: 0, circle: 2, hours: ['evening', 'weekend'], effectDesc: '', stylePlace: 'cafe' },
+  { id: 'jiuguangTea', districtId: 'jingan', kind: 'rest', name: '久光会员茶室', price: 260, energy: 0, xp: growth.venueXp.jiuguangTea, recover: 2, circle: 1, hours: ['evening', 'weekend'], limit: 'week', effectDesc: '精力 +2', stylePlace: 'mall' },
+  { id: 'juluGallery', districtId: 'wutong', kind: 'social', name: '巨鹿路私房画廊', price: 680, energy: 1, xp: growth.venueXp.juluGallery, recover: 0, circle: 2, hours: ['evening', 'weekend'], special: 'artDiscountRoll', effectDesc: '易得淘货券', stylePlace: 'gallery' },
+  { id: 'chipNightTalk', districtId: 'zhangjiang', kind: 'train', name: '芯片实验室夜话', price: 420, energy: 1, xp: growth.venueXp.chipNightTalk, recover: 0, circle: 1, hours: ['evening', 'dawn'], effectDesc: '', stylePlace: 'school' },
+  { id: 'riverYacht', districtId: 'qiantan', kind: 'social', name: '滨江游艇会', price: 1600, energy: 1, exercise: true, xp: growth.venueXp.riverYacht, recover: 0, circle: 3, hours: ['weekend'], effectDesc: '', stylePlace: 'gym' },
+  { id: 'ktvClub', districtId: 'jingan', kind: 'game', name: '商K', price: 0, energy: 2, xp: {}, recover: 0, circle: 0, hours: ['evening', 'weekend'], effectDesc: '吹牛骰子', stylePlace: 'mall' },
+  { id: 'cardRoom', districtId: 'bund', kind: 'game', name: '牌局', price: 0, energy: 2, xp: {}, recover: 0, circle: 0, hours: ['dawn', 'evening', 'weekend'], effectDesc: '蒙炸', stylePlace: 'tea' },
+  { id: 'auctionVip', districtId: 'wutong', kind: 'social', name: '拍卖行贵宾预展', price: 3000, energy: 1, xp: { charm: 12 }, recover: 0, circle: 3, hours: ['weekend'], effectDesc: '会友', stylePlace: 'gallery' },
+  { id: 'bundClub', districtId: 'bund', kind: 'social', name: '外滩源顶层会所', price: 12000, energy: 1, xp: { charm: 12 }, recover: 0, circle: 4, hours: ['evening', 'weekend'], effectDesc: '会友', stylePlace: 'tea' },
 ] as const
 
 export const venueById = Object.fromEntries(venues.map(v => [v.id, v])) as Record<string, Venue>

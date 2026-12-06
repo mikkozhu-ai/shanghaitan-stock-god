@@ -9,12 +9,12 @@ import { statNames } from './Visuals'
 import { percent, yuan, tone } from './format'
 import { Dialog } from './Dialog'
 
-const income = { salary: '薪资', dividend: '股票股息', coupon: '固收票息', rent: '房租收入', trading: '交易盈亏', incidental: '额外收入' }
+const income = { allowance: '家里给的生活费', salary: '薪资', dividend: '股票股息', coupon: '固收票息', rent: '房租收入', trading: '交易盈亏', incidental: '额外收入' }
 const expenses = { living: '生活费', housing: '房租', mortgage: '月供', interest: '融资融券息及补偿', services: '消费', equipment: '装备', fees: '手续费', poker: '商K与牌局' }
 const directions = { long: '多', short: '空', home: '房产' }
 
 function Lines<T extends string>({ names, values }: { names: Record<T, string>; values: Record<T, number> }) {
-  return <dl>{(Object.keys(names) as T[]).map(k =>
+  return <dl>{(Object.keys(names) as T[]).filter(k => k !== 'allowance' || values[k]).map(k =>
     <div key={k}><dt>{names[k]}</dt><dd>{yuan(values[k])}</dd></div>)}</dl>
 }
 function Metric({ label, value, pct = false }: { label: string; value: number; pct?: boolean }) {
@@ -108,6 +108,9 @@ export function Statement({ bill }: { bill: MonthlyStatement }) {
   const [view, setView] = useState<'finance' | 'macro'>('finance')
   const annual = monthly ? undefined : bill.annual
   const summary = annual ?? bill, period = annual ? '全年' : '本月'
+  const changes = Object.entries(bill.reputationChanges ?? {}).filter(([, delta]) => delta !== 0)
+  const delta = changes.reduce((sum, [,n]) => sum + n, 0)
+  const signed = (n: number) => n.toLocaleString('zh-CN', { signDisplay: 'always' })
   return <div className="statement">
     <div className="report-top-tabs">
       {bill.macroReport && (
@@ -136,9 +139,12 @@ export function Statement({ bill }: { bill: MonthlyStatement }) {
           {annual && <Metric label="年度收益率" value={annual.annualReturnPct} pct />}
         </section>
         {!annual && bill.battleReport && <BattleReportBar report={bill.battleReport} />}
-        {!annual && (bill.careerTitle || bill.overdraftInterest || bill.forcedLiquidation) && (
+        {!annual && (bill.circleTitle || bill.overdraftInterest || bill.forcedLiquidation) && (
           <div className="statement-status-bar px-inset">
-            {bill.careerTitle && <span>当前职级：<b>{bill.careerTitle}</b></span>}
+            {bill.circleTitle && <span>当前圈层：<b>{bill.circleTitle}</b></span>}
+            {delta !== 0 && <span>
+              声望 {signed(delta)}（{changes.map(([why,n]) => why + signed(n)).join(' · ')}）
+            </span>}
             {bill.overdraftInterest ? <span className="down">信用透支息：{yuan(bill.overdraftInterest)}（负债期间高阶场合受限）</span> : null}
             {bill.forcedLiquidation ? <span className="down">连续透支自动变现填坑：{yuan(bill.forcedLiquidation)}</span> : null}
           </div>
@@ -150,6 +156,7 @@ export function Statement({ bill }: { bill: MonthlyStatement }) {
             <section><h4>个人收入流</h4><Lines names={income} values={summary.income} /></section>
             <section><h4>个人支出流</h4><Lines names={expenses} values={summary.expenses} /></section>
           </div>
+          {!annual && bill.lifeReasons?.length ? <p>本月生涯收支 · {bill.lifeReasons.join('、')}</p> : null}
           <h4>五维成长</h4><dl className="report-growth">{statKeys.map(k =>
             <div key={k}><dt>{statNames[k]}</dt><dd>{summary.statGrowth[k] >= 0 ? '+' : ''}{summary.statGrowth[k]}</dd></div>)}</dl>
         </section>

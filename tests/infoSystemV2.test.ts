@@ -191,7 +191,7 @@ describe('信息系统 V2 核心校验（INFO_SYSTEM_V2.md §7）', () => {
     }
   })
 
-  it('7. 复盘判定覆盖说中、说错、持平三种情况，且说中时亲密度 +1（Lv.5 封顶）', () => {
+  it('7. 复盘判定覆盖说中、说错、持平三种情况，未按情报开仓时亲密与人情均不变', () => {
     // 7a. 说中（+5% 涨，方向 +1）→ hit，npcRecord 1/1，亲密度 +1，生成复盘信
     const gHit = create(77)
     gHit.contacts.n03 = 2
@@ -214,7 +214,8 @@ describe('信息系统 V2 核心校验（INFO_SYSTEM_V2.md §7）', () => {
     settleSignals(gHit, now + 10)
     expect(hitSig.result).toBe('hit')
     expect(gHit.npcRecord.n03).toEqual({ hit: 1, total: 1 })
-    expect(gHit.contacts.n03).toBe(3)
+    expect(gHit.contacts.n03).toBe(2)
+    expect(gHit.favor.n03).toBe(1)
     expect(gHit.inbox.at(-1)?.title).toBe('阿凯 · 复盘')
     expect(gHit.inbox.at(-1)?.body).toContain('✓ 说中了')
 
@@ -289,7 +290,7 @@ describe('信息系统 V2 核心校验（INFO_SYSTEM_V2.md §7）', () => {
     const restored = loadArchive({ getItem: k => (k === SAVE_KEY ? raw : null), setItem() {}, removeItem() {} }).game!
     expect(restored).not.toBeNull()
     expect(restored.npcRecord).toEqual({})
-    expect(restored.npcCooldown).toEqual({})
+    expect(restored).not.toHaveProperty('npcCooldown')
     const migrated = restored.signals.find(s => s.assetId === 'cn1' && s.source === 'card')
     expect(migrated).toBeDefined()
     expect(migrated!.direction).toBe(1)

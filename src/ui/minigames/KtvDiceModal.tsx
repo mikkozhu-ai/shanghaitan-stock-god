@@ -281,7 +281,7 @@ export function KtvDiceModal({
                 <div className="ktv-preview-tags">
                   <span>共 {selCfg.rounds} 把 · 最高{QUALITY_NAMES[selCfg.rounds]}</span>
                   <span>{selCfg.offerCount} 张选 1</span>
-                  <span>魅力 +{selCfg.xp.charm}{selCfg.xp.background ? ` · 背景 +${selCfg.xp.background}` : ''}</span>
+                  <span>魅力 +{selCfg.xp.charm}</span>
                   {isHostessAltUnlocked(g, pickedHostess.id) ? (
                     <button
                       type="button"

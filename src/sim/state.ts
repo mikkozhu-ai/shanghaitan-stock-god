@@ -1,13 +1,20 @@
-import { assets, type Category } from '../content/assets'
+import { chooseLife } from './lifeLine'
+import { approach, introduce, attendDinner } from './introductions'
+import { observe } from './fieldResearch'
+import { attendCalendar } from './calendarVisit'
+import { freshOuting, equip } from './outingClock'
+import { requestCard, setCrew, startingFavor, treatMeal, relationship } from './relationships'
+import { resolveHardship } from './hardship'
+import { assets } from '../content/assets'
 import type { SideHustleId } from '../content/career'
 import type { HostessTier } from '../content/hostesses'
 import { origins } from '../content/origins'
 import type { PlaceId } from '../content/places'
 import { npcById } from '../content/roster'
 import { netWorthMilestones } from '../content/tradeTitles'
-import { discardCard, encounter, research, rest, useItem } from './actions'
+import { discardCard, useItem } from './actions'
 import { archiveStatement, newLedger, performSideHustle } from './billing'
-import { progressCommissions, resolveBondMail } from './bonds'
+import { checkAchievements, progressCommissions, resolveBondMail } from './bonds'
 import { resolveCityEvent } from './cityEvents'
 import { initialDividendRates } from './dividends'
 import { generateMacro, TOTAL_MONTHS } from './macro'
@@ -20,7 +27,7 @@ import type { LiarsDiceAction } from './minigames/liarsDice/game'
 import type { MengZhaAction } from './minigames/mengZha/game'
 import { weeklyMinigameCap, type Game, type Leverage, type Profile, type Side } from './model'
 import { interactNpc, strollPlace, visitCompany } from './social'
-import { checkStatUnlocks } from './statUnlocks'
+import { passedGates, refreshDerivedStats, startingStats } from './derivedStats'
 import { maxEnergy, zeroStats } from './stats'
 import { buyHome, closePosition, netWorth, profit, sellHome, trade, type Size } from './trading'
 
@@ -35,9 +42,11 @@ export function createGame(profile: Profile, seed: number, totalMonths = TOTAL_M
     return [a.id, { price: a.price, open: a.price, weekOpen: a.price, history: [a.price], steps: [], defaultLoss: 0, creditSpread: 0, insight: '', limitState: null, carryShock: 0 }]
   }))
   const startingWorth = origin.cash + (origin.home ? quotes[origin.home].price : 0)
+  const stats = startingStats(profile.origin)
   const initialMilestones = netWorthMilestones.filter(m => m.amount <= startingWorth).map(m => m.amount)
   const cap = weeklyMinigameCap({ unlockedMilestones: initialMilestones })
   const g: Game = {
+    pendingLifeEvent: null, lifeChoices: [],
     seed: seed >>> 0, rng: seed >>> 0, person: { ...profile, age: startingAge(profile.origin, profile.age) },
     cash: origin.cash, startingWorth, week: 0, tick: 0, closed: false, ended: false, endless: false, session: 'day', phase: 'trading',
     totalMonths: Math.max(12, Math.min(TOTAL_MONTHS, Math.trunc(totalMonths || TOTAL_MONTHS))),
@@ -45,9 +54,12 @@ export function createGame(profile: Profile, seed: number, totalMonths = TOTAL_M
     factorStartWeek: 0, script: generateMacro(seed), quotes, positions: {}, homes: {}, energy: 0,
     ktvLeft: cap, tableLeft: cap, activeMinigame: null, pendingOffer: null,
     hostessStreaks: {}, unlockedHostessAlts: [], hostessAltActive: {},
-    stats: { ...origin.stats }, xp: zeroStats(), equipment: [], contacts: Object.fromEntries(origin.contacts.map(id => [id, 1])),
+    circle: 0, gatesPassed: passedGates(stats), weeklyTraining: { ability: 0, charm: 0, vitality: 0 },
+    exerciseWeeks: 0, lastExerciseWeek: -1, winningYears: 0, predictionHits: 0,
+    crew: [...origin.contacts], relations: {}, socialPrices: {},
+    favor: Object.fromEntries(origin.contacts.map(id => [id, 1])), stats, xp: zeroStats(), equipment: [], contacts: Object.fromEntries(origin.contacts.map(id => [id, 1])),
     reputation: origin.stats.background, inbox: [], effects: [], insights: {}, lastClue: null, creditRescued: false,
-    signals: [], npcRecord: {}, npcCooldown: {}, npcMeetCounts: {},
+    signals: [], npcRecord: {},
     unlockedStatTiers: [],
     districtVisits: { bund: 0, lujiazui: 0, jingan: 0, wutong: 0, zhangjiang: 0, qiantan: 0 },
     visitedVenues: [], seenCityEvents: [], commissions: [], completedCommissions: 0,
@@ -56,11 +68,12 @@ export function createGame(profile: Profile, seed: number, totalMonths = TOTAL_M
     unlockedMilestones: initialMilestones, worthHistory: [{ week: 0, worth: Math.round(startingWorth) }], bannerSeenDay: {},
     milestones: { fiPeak: 0, commodityTrades: 0, foreignProfit: 0, techProfit: 0 }, pendingCard: null, pendingStatement: null,
     collection: [],
-    ledger: newLedger(origin.stats, startingWorth, quotes),
-    rested: false, traits: [], inventory: [], perks: {}, bills: [], news: [], notice: '', noticeId: 0
+    ledger: newLedger(stats, startingWorth, quotes),
+    outing: freshOuting(), inventory: [], perks: {}, bills: [], news: [], notice: '', noticeId: 0
   }
   if (origin.home) g.homes[origin.home] = { basis: quotes[origin.home].price, loan: 0, principal: 0 }
-  checkStatUnlocks(g, true)
+  for (const id of g.crew) { g.favor[id] = startingFavor(g); relationship(g, id) }
+  refreshDerivedStats(g, true)
   g.energy = maxEnergy(g)
   for (const id of origin.contacts) sendMail(g, {
     category: 'npc', npcId: id, title: npcById[id].name + ' · 老朋友来信', body: npcById[id].mailTopic,
@@ -116,6 +129,9 @@ export type Command =
   | { type: 'STROLL_PLACE'; placeId: PlaceId; activityId: string }
   | { type: 'SIDE_HUSTLE'; hustleId: SideHustleId }
   | { type: 'RESOLVE_CITY_EVENT'; choiceId: string }
+  | { type: 'CHOOSE_LIFE'; index: number }
+  | { type: 'SET_CREW'; ids: string[] }
+  | { type: 'TREAT_MEAL' | 'REQUEST_CARD'; npcId: string }
   | { type: 'INTERACT_NPC'; npcId: string; topicIndex: number; assetId?: string }
   | { type: 'VISIT_COMPANY'; assetId: string; topicIndex?: number }
   | { type: 'READ_MAIL'; mailId: string }
@@ -128,9 +144,12 @@ export type Command =
   | { type: 'MINIGAME_RESULT'; kind: 'table'; actions: MengZhaAction[]; forfeited?: boolean }
   | { type: 'TOGGLE_HOSTESS_ALT'; hostessId: string }
   | { type: 'collect'; index: number }
-  | { type: 'tick' | 'openSession' | 'openDay' | 'startNextWeek' | 'nextDay' | 'jumpEvent' | 'retire' | 'month' | 'rest' | 'event' }
+  | { type: 'tick' | 'openSession' | 'openDay' | 'startNextWeek' | 'nextDay' | 'jumpEvent' | 'retire' | 'month' }
   | { type: 'INSPECT_ASSET'; assetId: string }
-  | { type: 'research'; category: Category }
+  | { type: 'EQUIP' | 'OBSERVE' | 'ATTEND_CALENDAR'; id: string }
+  | { type: 'APPROACH'; venueId: string; npcId: string }
+  | { type: 'INTRODUCE'; host: string; npcId: string }
+  | { type: 'ATTEND_DINNER'; venueId: string; npcId: string; topic: number }
   | { type: 'item'; id: string; slot: number; direction?: 1 | -1 }
   | { type: 'trade'; id: string; side: Side; lev: Leverage; size: Size }
   | { type: 'close' | 'mortgage' | 'buyHome' | 'sellHome'; id: string }
@@ -138,14 +157,18 @@ export type Command =
 function cloneGame(current: Game): Game {
   return {
     ...current,
+    lifeChoices: current.lifeChoices.map(c => ({ ...c })),
     person: { ...current.person },
     script: [...current.script],
     quotes: Object.fromEntries(Object.entries(current.quotes).map(([id, q]) => [id, { ...q, history: [...q.history] }])),
     stats: { ...current.stats },
     xp: { ...current.xp },
+    gatesPassed: [...current.gatesPassed], weeklyTraining: { ...current.weeklyTraining },
     equipment: [...current.equipment],
-    contacts: { ...current.contacts },
-    ledger: { ...current.ledger, realizedByCat: { ...current.ledger.realizedByCat }, trades: [...(current.ledger.trades ?? [])] },
+    crew: [...current.crew], relations: Object.fromEntries(Object.entries(current.relations).map(([id, r]) => [id, { ...r }])),
+    socialPrices: { ...current.socialPrices },
+    contacts: { ...current.contacts }, favor: { ...current.favor },
+    ledger: { ...current.ledger, reputationChanges: { ...current.ledger.reputationChanges }, realizedByCat: { ...current.ledger.realizedByCat }, trades: [...(current.ledger.trades ?? [])] },
     pendingStatement: current.pendingStatement
       ? { ...current.pendingStatement, income: { ...current.pendingStatement.income }, expenses: { ...current.pendingStatement.expenses } }
       : null,
@@ -154,8 +177,6 @@ function cloneGame(current: Game): Game {
     inbox: [...current.inbox],
     signals: current.signals.map(s => ({ ...s, actualPath: s.actualPath ? [...s.actualPath] : undefined })),
     npcRecord: Object.fromEntries(Object.entries(current.npcRecord).map(([id, r]) => [id, { ...r }])),
-    npcCooldown: { ...current.npcCooldown },
-    npcMeetCounts: Object.fromEntries(Object.entries(current.npcMeetCounts ?? {}).map(([id, r]) => [id, { ...r, topics: [...r.topics] }])),
     unlockedStatTiers: [...(current.unlockedStatTiers ?? [])],
     districtVisits: { bund: 0, lujiazui: 0, jingan: 0, wutong: 0, zhangjiang: 0, qiantan: 0, ...(current.districtVisits ?? {}) },
     visitedVenues: [...(current.visitedVenues ?? [])],
@@ -189,7 +210,9 @@ function cloneGame(current: Game): Game {
     milestones: { ...current.milestones },
     positions: Object.fromEntries(Object.entries(current.positions).map(([id, p]) => [id, { ...p, financing: [...p.financing] }])),
     homes: Object.fromEntries(Object.entries(current.homes).map(([id, h]) => [id, { ...h }])),
-    traits: [...current.traits],
+    outing: { ...current.outing, worn: { ...current.outing.worn }, weekly: { ...current.outing.weekly },
+      failed: { ...current.outing.failed }, cooling: { ...current.outing.cooling }, profitable: [...current.outing.profitable],
+      dinners: [...current.outing.dinners], attended: { ...current.outing.attended } },
     perks: { ...current.perks },
     inventory: [...current.inventory],
     bills: [...current.bills],
@@ -198,13 +221,19 @@ function cloneGame(current: Game): Game {
 }
 
 export function reduceGame(current: Game, cmd: Command): Game {
+  if (cmd.type === 'CHOOSE_LIFE') {
+    if (!current.pendingLifeEvent || current.ended) return current
+    const g = cloneGame(current)
+    return chooseLife(g,cmd.index) ? g : current
+  }
+  if (current.pendingLifeEvent && !current.ended) return current
   if (cmd.type === 'CONTINUE_ENDLESS' && current.ended) {
     const g = cloneGame(current)
     continueEndless(g)
     return g
   }
   if (cmd.type === 'retire' && !current.ended) {
-    const g = { ...current, bills: [...current.bills], inbox: [...current.inbox], perks: { ...current.perks }, pendingCard: null, activeMinigame: null, pendingOffer: null }
+    const g = { ...cloneGame(current), bills: [...current.bills], inbox: [...current.inbox], perks: { ...current.perks }, pendingCard: null, activeMinigame: null, pendingOffer: null }
     if (g.pendingStatement) archiveStatement(g)
     else g.cash -= g.ledger.interest
     g.ended = true
@@ -212,7 +241,7 @@ export function reduceGame(current: Game, cmd: Command): Game {
   }
   if (current.pendingStatement && cmd.type !== 'CONFIRM_STATEMENT' && cmd.type !== 'SIDE_HUSTLE') return current
   if (current.pendingCard && cmd.type !== 'REPLACE_CARD') return current
-  if (current.pendingCityEvent && cmd.type !== 'RESOLVE_CITY_EVENT') return current
+  if (current.pendingCityEvent && cmd.type !== 'RESOLVE_CITY_EVENT' && cmd.type !== 'REPLACE_CARD') return current
   if (current.ended) return current
   if (current.activeMinigame && cmd.type !== 'MINIGAME_RESULT') return current
   if (current.pendingOffer && cmd.type !== 'collect') return current
@@ -223,12 +252,16 @@ export function reduceGame(current: Game, cmd: Command): Game {
     case 'STROLL_PLACE': strollPlace(g, cmd.placeId, cmd.activityId); break
     case 'RESOLVE_CITY_EVENT': resolveCityEvent(g, cmd.choiceId); break
     case 'SIDE_HUSTLE': performSideHustle(g, cmd.hustleId); break
+    case 'SET_CREW': setCrew(g, cmd.ids); break
+    case 'TREAT_MEAL': treatMeal(g, cmd.npcId); break
+    case 'REQUEST_CARD': requestCard(g, cmd.npcId); break
     case 'INTERACT_NPC': interactNpc(g, cmd.npcId, cmd.topicIndex, cmd.assetId); break
     case 'VISIT_COMPANY': visitCompany(g, cmd.assetId, cmd.topicIndex); break
     case 'READ_MAIL': readMail(g, cmd.mailId); break
     case 'REPLY_MAIL': {
       const m = g.inbox.find(x => x.id === cmd.mailId)
-      if (m?.bondStoryKey) resolveBondMail(g, m, cmd.choiceId)
+      if (m && g.hardship?.mailId === m.id) resolveHardship(g, m.id, cmd.choiceId)
+      else if (m?.bondStoryKey) resolveBondMail(g, m, cmd.choiceId)
       else replyMail(g, cmd.mailId, cmd.choiceId)
       break
     }
@@ -253,9 +286,12 @@ export function reduceGame(current: Game, cmd: Command): Game {
     case 'nextDay': nextDay(g); break
     case 'jumpEvent': jumpToNextEvent(g); break
     case 'month': nextMonth(g); break
-    case 'rest': rest(g); break
-    case 'event': encounter(g); break
-    case 'research': research(g, cmd.category); break
+    case 'APPROACH': approach(g,cmd.venueId,cmd.npcId); break
+    case 'INTRODUCE': introduce(g,cmd.host,cmd.npcId); break
+    case 'ATTEND_DINNER': attendDinner(g,cmd.venueId,cmd.npcId,cmd.topic); break
+    case 'OBSERVE': observe(g,cmd.id); break
+    case 'ATTEND_CALENDAR': attendCalendar(g,cmd.id); break
+    case 'EQUIP': equip(g,cmd.id); checkAchievements(g); break
     case 'item': useItem(g, cmd.slot, cmd.id, cmd.direction ?? 1); break
     case 'trade': trade(g, cmd.id, cmd.side, cmd.lev, cmd.size); break
     case 'close': closePosition(g, cmd.id); break

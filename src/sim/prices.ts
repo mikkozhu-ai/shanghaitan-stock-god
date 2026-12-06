@@ -1,3 +1,4 @@
+import { passiveAmount } from './model'
 import { assets, type Asset } from '../content/assets'
 import { regimes } from '../content/macro'
 import { hasPassive, assetById, clock, TICKS, type Game, type Quote, type Clue } from './model'
@@ -35,8 +36,8 @@ export function weekPlan(g: Game, a: Asset, week: number, price: number, events:
   const eventLosses: Record<number, number> = {}
   for (const e of events) {
     let d = eventDrift(e, a)
-    if (d < 0 && hasPassive(g, 'legalCover') && e.title.includes('监管')) d *= .6
-    if (d > 0 && hasPassive(g, 'auction') && e.title.includes('拍卖') && ['高端画作', '绝版卡牌'].includes(a.sector)) d *= 1.15
+    if (d < 0 && hasPassive(g, 'legalCover') && e.title.includes('监管')) d *= 1 - passiveAmount(g, 'legalCover')
+    if (d > 0 && hasPassive(g, 'auction') && e.title.includes('拍卖') && ['高端画作', '绝版卡牌'].includes(a.sector)) d *= 1 + passiveAmount(g, 'auction', 'auctionRise')
     if (!d) continue
     const credit = risk && d < 0 && (e.layer !== 'macro' || isCreditShock(e))
     distributeShock(e, a.category, week, (bar, weight, before) => {

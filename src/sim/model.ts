@@ -1,10 +1,12 @@
+import { socialRules, passiveValues } from '../content/social'
+import type { TrainableStat } from '../content/growth'
 import { passiveOwner, type PassiveEffect } from '../content/roster'
 import type { LegacyEvent, WorldEvent } from './worldEvents'
 import type { DistrictId, FiveStats, Stat } from '../content/places'
 import { assets, type Category } from '../content/assets'
 import { cards, type CardVerb, type ItemId } from '../content/cards'
 import type { OriginId, Avatar } from '../content/origins'
-import type { Trait } from '../content/events'
+import type { OutingState } from './outingClock'
 import type { IntelTopic } from '../content/intelTuning'
 import type { HostessTier } from '../content/hostesses'
 import type { Period } from './macro'
@@ -34,6 +36,8 @@ export type ActiveMinigame = ActiveKtvGame | ActiveTableGame
 
 export interface PendingOffer {
   source: 'ktv' | 'table'
+  outingDetail?: string
+  outingLines?: OutingLines
   tier: 1 | 2 | 3 | 4 | 5 | 6
   offers: ItemId[]
   summary: string
@@ -59,6 +63,8 @@ export interface Ledger {
   trading: number; incidental: number; services: number; equipment: number; fees: number; poker: number; interest: number
   openingWorth: number; openingStats: FiveStats; openingPrices: Record<string, number>
   yearOpeningWorth: number; yearOpeningStats: FiveStats; yearOpeningPrices: Record<string, number>
+  openingUnrealized?: number; hadTrade?: boolean; bigWin?: boolean; forcedCloses?: number
+  reputationChanges?: Record<string, number>
   restoredMonth?: true; restoredYear?: true
   realizedByCat: CategoryAmounts
   trades?: TradeRecord[]
@@ -77,7 +83,7 @@ export interface AssetPerformance {
   partialHistory?: true
 }
 export interface PersonalSummary {
-  income: { salary: number; dividend: number; coupon: number; rent: number; trading: number; incidental: number }
+  income: { allowance: number; salary: number; dividend: number; coupon: number; rent: number; trading: number; incidental: number }
   expenses: { living: number; housing: number; mortgage: number; interest: number; services: number; equipment: number; fees: number; poker: number }
   netCashFlow: number; netWorthChange: number; statGrowth: FiveStats
 }
@@ -112,7 +118,10 @@ export interface MonthlyBattleReport {
   worstTrade?: TradeRecord
 }
 export interface MonthlyStatement extends Bill, PersonalSummary {
-  careerTitle?: string
+  lifeReasons?: string[]
+  circleTitle?: string
+  hadTrade?: boolean
+  reputationChanges?: Record<string, number>
   overdraftInterest?: number
   forcedLiquidation?: number
   assetPerformance?: AssetPerformance
@@ -120,7 +129,7 @@ export interface MonthlyStatement extends Bill, PersonalSummary {
   battleReport?: MonthlyBattleReport
   annual?: AnnualSummary
 }
-export type SignalSource = 'news' | 'npc' | 'card' | 'report'
+export type SignalSource = 'news' | 'npc' | 'card' | 'report' | 'field' | 'calendar' | 'street'
 export type SignalResult = 'hit' | 'miss' | 'flat'
 export interface Signal {
   id: string
@@ -130,6 +139,7 @@ export interface Signal {
   assetId: string
   direction: 1 | -1 | 0
   strength: 1 | 2 | 3
+  reading?: number
   precise?: number
   confidence: number
   from: number
@@ -150,6 +160,7 @@ export interface Signal {
   regimeWind?: '顺风' | '逆风' | '中性'
   calm?: boolean
   proactive?: boolean
+  attributedProfit?: number
   trackedSide?: Side
   trackedQty?: number
   trackedEntry?: number
@@ -171,6 +182,7 @@ export interface PendingInvestment {
   name: string
   amount: number
   settleWeek: number
+  repayNpcId?: string
   multiplier: number
   winProb: number
   hash: number
@@ -182,13 +194,18 @@ export interface CityBuffs {
   extraEnergyMonth?: number
   gearDiscount?: number
 }
+export interface OutingLines {
+  title: string; energy: number; cash: number
+  experience?: string; people?: string; notes?: string[]
+  field?: { assetId: string; scene: string; reading: number; untilWeek: number }
+}
 export interface StrollOutcome {
+  lines?: OutingLines
   id: number
   districtId: DistrictId
   venueId: string
   summary: string
-  newNpcId?: string
-  familiarNpcId?: string
+  at?: number
   cityEventTriggered?: boolean
 }
 export interface CloseSummary {
@@ -213,13 +230,12 @@ export interface RevealBanner {
   pnl: number
   limitState?: 'up' | 'down' | null
 }
-export interface WorthPoint { week: number; worth: number; milestone?: number }
+export interface WorthPoint { week: number; worth: number; milestone?: number; event?: string }
 export interface LastMeeting {
   id: number
   npcId: string
   signalId: string
   topic: IntelTopic
-  xpGain: number
   intimacyGain: number
   energySpent: number
 }
@@ -242,7 +258,7 @@ export interface ActiveCommission {
   rewardLabel: string
 }
 export interface Clue { assetId: string; week: number; untilWeek: number; keyword: string; returns: number[]; defaults: number[] }
-export interface MailChoice { id: string; label: string; effect: 'cash' | 'reputation' | 'training' | 'clue' | 'introduce' | 'bond'; value: number; npcId?: string }
+export interface MailChoice { id: string; label: string; effect: 'cash' | 'reputation' | 'training' | 'clue' | 'introduce' | 'bond' | 'hardship'; value: number; npcId?: string }
 export interface MailItem {
   preview?: boolean; postedAt?: string; event?: WorldEvent | LegacyEvent; id: string; week: number
   category: 'market' | 'npc' | 'bill'; title: string; body: string; read: boolean
@@ -266,16 +282,27 @@ export type Leverage = 1 | 2 | 3
 export interface Position {
   stopUntil?: number; marginSafeUntil?: number
   godMode?: boolean; godQty?: number; godCost?: number
-  openedAt?: number; signalNpcId?: string; peakPct?: number; troughPct?: number
+  openedAt?: number; signalId?: string; signalNpcId?: string; peakPct?: number; troughPct?: number
   financing: Financing[]; protection?: Protection; openingFees: number; side: Side; qty: number; entry: number; margin: number; interestBase: number
 }
-export interface Property { godMode?: boolean; basis: number; loan: number; principal: number; freeUntil?: number; protection?: Protection }
+export interface Property { signalId?: string; signalNpcId?: string; openingFees?: number; godMode?: boolean; basis: number; loan: number; principal: number; freeUntil?: number; protection?: Protection }
 export interface Bill {
   month: number; salary: number; extra: number; dividend: number; coupon: number; rent: number
   living: number; housing: number; mortgage: number; principal: number; interest: number; net: number
 }
 export interface News { week: number; text: string }
+export interface Relationship {
+  visits: number; commission?: boolean; profitSignals?: string[]; helped?: boolean
+  recoveryWeek: number; mealWeek?: number; tableWeek?: number; signalMonth?: number; cardWeek?: number
+  friendWeek?: number; retryWeek?: number
+}
 export interface Game {
+  pendingLifeEvent: string | null
+  lifeChoices: import('./lifeLine').LifeChoice[]
+  crew: string[]; crewEditMonth?: number
+  relations: Record<string, Relationship>
+  socialPrices: Record<string, number[]>; hardship?: { npcId: string; mailId: string }
+
   session: Session; phase: MarketPhase
   /** 默认 206 个月（17 年）；开启 endless 后可无限推进 */
   totalMonths: number
@@ -283,10 +310,11 @@ export interface Game {
   factorStartWeek?: number
   warnedEvents?: string[]
   weekEvents?: WorldEvent[]
-  stats: FiveStats; xp: FiveStats; equipment: string[]; contacts: Record<string, number>; reputation: number
+  gatesPassed: string[]; weeklyTraining: Record<TrainableStat, number>; circle: number
+  lastExerciseWeek: number; exerciseWeeks: number; winningYears: number; predictionHits: number
+  stats: FiveStats; xp: FiveStats; equipment: string[]; contacts: Record<string, number>; favor: Record<string, number>; reputation: number
   inbox: MailItem[]; lastClue: Clue | null; effects: MarketEffect[]; insights: Record<string, { until: number; text: string }>
-  signals: Signal[]; npcRecord: Record<string, NpcRecord>; npcCooldown: Record<string, number>
-  npcMeetCounts?: Record<string, { week: number; count: number; topics: number[] }>
+  signals: Signal[]; npcRecord: Record<string, NpcRecord>
   lastMeeting?: LastMeeting
   unlockedStatTiers?: string[]
   statUnlockBanner?: StatUnlockBanner
@@ -327,21 +355,27 @@ export interface Game {
   week: number; tick: number; closed: boolean; ended: boolean; script: Period[]; quotes: Record<string, Quote>
   dividendRates: Record<string, number>
   positions: Record<string, Position>; homes: Record<string, Property>
-  energy: number; rested: boolean; traits: Trait[]
+  energy: number; outing: OutingState
   inventory: ItemId[]; perks: Partial<Record<ItemId, string>>
   bills: MonthlyStatement[]; news: News[]; notice: string; noticeId: number
 }
 
-export function maxCards(g: Pick<Game, 'unlockedMilestones'> & { stats?: Pick<FiveStats, 'wealth'> }) {
+export function maxCards(g: Pick<Game, 'unlockedMilestones' | 'unlockedStatTiers'> & { stats?: Pick<FiveStats, 'wealth'> }) {
   const milestoneBonus = g.unlockedMilestones?.includes(1_000_000) ? 1 : 0
-  const wealthBonus = (g.stats?.wealth ?? 0) >= 75 ? 1 : 0
+  const wealthBonus = (g.stats?.wealth ?? 0) >= 75 || g.unlockedStatTiers?.includes('wl_75') ? 1 : 0
   return MAX_CARDS + milestoneBonus + wealthBonus
 }
 export function weeklyMinigameCap(g: Pick<Game, 'unlockedMilestones'>): number {
   return 2 + Number(g.unlockedMilestones?.includes(5_000_000))
 }
 export const clock = (g: Pick<Game, 'week' | 'tick'>) => g.week * TICKS + g.tick
-export const hasPassive = (g: Pick<Game, 'contacts'>, p: PassiveEffect) => Boolean(g.contacts[passiveOwner[p]])
+type CrewState = Pick<Game, 'crew' | 'contacts'>
+export const hasPassive = (g: CrewState, p: PassiveEffect) => g.crew.includes(passiveOwner[p]) && !!g.contacts[passiveOwner[p]]
+export function passiveStrength(g: CrewState, p: PassiveEffect) {
+  return hasPassive(g, p) ? socialRules.strength[g.contacts[passiveOwner[p]] - 1] : 0
+}
+export const passiveAmount = (g: CrewState, p: PassiveEffect, key: keyof typeof passiveValues = p) =>
+  passiveStrength(g, p) * passiveValues[key]
 export const active = (g: Game, id: ItemId, assetId: string, time = clock(g)) =>
   g.effects.some(e => e.id === id && (e.assetId === assetId || e.assetId === 'global') && e.start <= time && e.until > time)
 export function announce(g: Game, text: string) { g.notice = text; g.noticeId++ }

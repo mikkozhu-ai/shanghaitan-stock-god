@@ -1,6 +1,8 @@
+import { favorCap, startingFavor } from '../relationships'
 import { describe, expect, it } from 'vitest'
 import { equipment, places, services } from '../../content/places'
-import { events } from '../../content/events'
+import { cityEvents } from '../../content/cityEvents'
+import { approachChance } from '../introductions'
 import { sceneList, scenes } from '../../content/scenes'
 import { npcById } from '../../content/roster'
 import { origins, type OriginId } from '../../content/origins'
@@ -8,7 +10,7 @@ import { projectBill } from '../billing'
 import { confirmStatement, nextMonth } from '../market'
 import { interactNpc, strollPlace } from '../social'
 import { createGame } from '../state'
-import { eligible, encounterChance, maxEnergy, warningDays } from '../stats'
+import { eligible, maxEnergy, warningDays } from '../stats'
 import { buyHome, feeRate, trade, weeklyInterest } from '../trading'
 
 const create = (origin:OriginId='coder')=>createGame({origin,avatar:'coder_m',age:30,name:'林'},41)
@@ -43,35 +45,33 @@ describe('五维属性的独立效果',()=>{
       expect(projectBill(g).salary).toBe(y5)
     }
   })
-  it('财力提高偶遇率，并实质放宽红阶人物的背景和资产门槛',()=>{
+  it('财力门槛提高搭话成功率，并实质放宽红阶人物的背景和资产门槛',()=>{
     const g=create()
     Object.assign(g.stats,{wealth:0,background:40})
     g.cash=15_000_000
     expect(eligible(g,npcById.r01)).toBe(false)
-    expect(encounterChance(g)).toBe(.4)
+    const base=approachChance(g,npcById.n02)
     g.stats.wealth=100
     expect(eligible(g,npcById.r01)).toBe(true)
-    expect(encounterChance(g)).toBeCloseTo(.9)
+    expect(approachChance(g,npcById.n02)).toBeCloseTo(base+.05)
   })
-  it('魅力独立决定亲密增长，35点起可加速，70点起每次增加两点直至满级',()=>{
-    const g=create()
-    function gains(charm:number){
-      const result=new Set<number>()
-      for(let i=0;i<64;i++){
-        g.stats.charm=charm;g.energy=1;g.contacts.n04=1;delete g.npcCooldown.n04;delete g.npcMeetCounts?.n04
-        interactNpc(g,'n04',0)
-        result.add(g.contacts.n04-1)
-      }
-      return [...result].sort()
+  it('魅力提高初识人情和上限，同一周可重复问话而不直接升亲密',()=>{
+    for (const charm of [24,25,50]) {
+      const g = create()
+      g.stats.charm = charm
+      expect(startingFavor(g)).toBe(charm >= 25 ? 2 : 1)
+      expect(favorCap(g)).toBe(charm >= 50 ? 4 : 3)
+      g.favor.n04=2
+      interactNpc(g,'n04',0); interactNpc(g,'n04',0)
+      expect(g.relations.n04.visits).toBe(2)
+      expect(g.contacts.n04).toBe(1)
     }
-    expect(gains(34)).toEqual([1])
-    expect(gains(35)).toEqual([1,2])
-    expect(gains(70)).toEqual([2])
   })
   it('魅力折扣在装备与服务的实际扣款和账本中一致',()=>{
     for(const charm of [0,50,100]){
       const g=create(),gear=equipment.find(e=>e.id==='watch')!,service=services.find(s=>s.id==='cfaNight')!
       g.stats.charm=charm
+      g.phase='weekend'; g.circle=1
       const before=g.cash, factor=(1-charm*.0025)*(charm>=75?.85:1)
       strollPlace(g,'qiantan',gear.id)
       g.pendingCityEvent=null
@@ -94,8 +94,9 @@ describe('五维属性的独立效果',()=>{
     g.stats.background=g.stats.ability=100
     costs().forEach((cost,i)=>expect(cost).toBeCloseTo(base[i]*.7,9))
   })
-  it.each([[14,12],[40,17],[100,29]])('体力%i使精力上限提升到%i且日供回满', (vitality,cap)=>{
+  it.each([[14,11],[40,15],[100,23]])('体力%i使精力上限提升到%i且日供回满', (vitality,cap)=>{
     const g=create()
+    g.unlockedStatTiers=[]
     g.stats.vitality=vitality;g.energy=0
     expect(maxEnergy(g)).toBe(cap)
     nextMonth(g);confirmStatement(g)
@@ -104,5 +105,5 @@ describe('五维属性的独立效果',()=>{
 })
 it('六大城区各自使用独立像素夜景，偶遇事件场景均出自城区图集',()=>{
   expect(places.map(p=>p.scene)).toEqual([scenes.bund.src,scenes.lujiazui.src,scenes.jingan.src,scenes.wutong.src,scenes.zhangjiang.src,scenes.qiantan.src])
-  expect(events.every(e=>sceneList.some(s=>s.src===e.scene))).toBe(true)
+  expect(cityEvents.every(e=>sceneList.some(s=>s.src===places.find(d=>d.id===e.districtId)?.scene))).toBe(true)
 })

@@ -1,3 +1,4 @@
+import { hasPassive } from '../sim/model'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { assets, categories, type Asset, type Category } from '../content/assets'
 import { isTargetValidForCard, verbMeta, type ItemId } from '../content/cards'
@@ -127,7 +128,7 @@ function QuoteTile({
   const now = clock(g)
   const signals = activeSignalsFor(g, a.id, now)
   const intelBadges = buildIntelBadges(signals)
-  const warn = (g.contacts.b01 || q.insight.includes('减记') || signals.some(s => !!s.creditWarning)) &&
+  const warn = (hasPassive(g, 'riskIcons') || q.insight.includes('减记') || signals.some(s => !!s.creditWarning)) &&
     hasPendingDefault(q, a.category, g.tick + Number(g.closed))
   const values = bars ? [q.open, ...q.history.slice(-bars)] : [q.price]
   const total = a.category === 'comm' ? BARS_PER_DAY : BARS_PER_SESSION

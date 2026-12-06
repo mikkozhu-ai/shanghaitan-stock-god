@@ -1,3 +1,4 @@
+import { LifeHistory } from './LifeHistory'
 import { avatarFaceBox, origins } from '../content/origins'
 import type { Game } from '../sim/model'
 import { calendarAt } from '../sim/calendar'
@@ -30,7 +31,7 @@ export function Ending({ g, home, onContinue }: { g: Game; home: () => void; onC
           <div>
             <small>本期人物 · {g.person.name}</small>
             <h2>{title}</h2>
-            <p>{origins[g.person.origin].name}出身，累计结算 {g.bills.length} 个月，{g.person.age} 岁{g.endless ? '无尽推进中' : '达成 17 年里程碑'}。</p>
+            <p>{origins[g.person.origin].name}出身，累计结算 {g.bills.length} 个月，{g.person.age} 岁{g.endless ? '无尽推进中' : '收官'}。</p>
           </div>
         </div>
         <dl>
@@ -41,6 +42,7 @@ export function Ending({ g, home, onContinue }: { g: Game; home: () => void; onC
             </div>
           ))}
         </dl>
+        <LifeHistory g={g} ending />
         <div className="ending-actions">
           {onContinue && (
             <button type="button" className="px-raised entry-cta" onClick={onContinue}>

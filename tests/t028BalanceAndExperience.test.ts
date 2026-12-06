@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { careerTierFor } from '../src/content/career'
+import { checkCircle } from '../src/sim/derivedStats'
 import { equipment, venueById } from '../src/content/places'
 import { projectBill, settleMonth, sideHustlePay } from '../src/sim/billing'
 import { cardLiquidityScale, cardNotionalCap } from '../src/sim/cardEffects'
@@ -12,23 +12,22 @@ import { quoteOrder, trade } from '../src/sim/trading'
 
 const makeGame = (seed = 2028) => createGame({ name: '沪上客', origin: 'coder', avatar: 'coder_m', age: 27 }, seed)
 
-describe('T028 职级跃迁、现金流软约束与月度应急兼职', () => {
-  it('能力、声望与人脉达标后自动晋升职级并同步提高主动月收入与圈层开销', () => {
+describe('T028 圈层跃迁、现金流软约束与月度应急兼职', () => {
+  it('资产与声望达标后晋升圈层，薪资与开销不附加圈层津贴', () => {
     const g = makeGame(1)
     const baseBill = projectBill(g)
-    expect(baseBill.careerTitle).toBe('初入沪上')
-
-    g.stats.ability = 82
-    g.reputation = 70
-    for (const id of ['n01', 'n02', 'n03', 'n04', 'n05', 'n06', 'n07', 'n08', 'n09', 'n10', 'n11', 'n12', 'b01', 'b02']) {
-      g.contacts[id] = 2
-    }
-    const partner = careerTierFor(g.stats.ability, g.reputation, Object.keys(g.contacts).length)
-    expect(partner.title).toBe('基金合伙人')
+    expect(baseBill.circleTitle).toBe('散户厅')
+    g.cash = 20_000_000
+    g.reputation = 64
+    checkCircle(g)
+    expect(g.circle).toBe(2)
+    g.reputation++
+    checkCircle(g)
     const promotedBill = projectBill(g)
-    expect(promotedBill.careerTitle).toBe('基金合伙人')
-    expect(promotedBill.salary).toBeGreaterThan(baseBill.salary + 150_000)
-    expect(promotedBill.living).toBeGreaterThan(baseBill.living + 30_000)
+    expect(promotedBill.circleTitle).toBe('私董会')
+    expect(promotedBill.salary).toBe(baseBill.salary)
+    expect(promotedBill.living).toBe(baseBill.living)
+    expect(cardNotionalCap(g, 200_000)).toBe(1_600_000)
   })
 
   it('现金透支触发 2% 信用息、负债限制高阶场合与商K，且月报应急兼职每期可选 1 次回血', () => {
@@ -36,9 +35,10 @@ describe('T028 职级跃迁、现金流软约束与月度应急兼职', () => {
     g.cash = -20_000
     g.energy = 10
 
-    // 负债期间高消费场合与商K受限
+    g.phase='breakToNight'; g.circle=2
+    // 已获圈层准入的玩家仍须付得起入场费
     expect(venueAvailability(g, venueById.privateBanquet).available).toBe(false)
-    expect(venueAvailability(g, venueById.privateBanquet).reason).toContain('负债')
+    expect(venueAvailability(g, venueById.privateBanquet).reason).toContain('现金不足')
     expect(startKtvSession(g, 'normal')).toBe(false)
 
     // 月结计收 2% 信用透支息
@@ -61,7 +61,7 @@ describe('T028 职级跃迁、现金流软约束与月度应急兼职', () => {
 })
 
 describe('T028 道具卡体量衰减、额度封顶、人物情报含金量与装备立绘', () => {
-  it('小资金吃满 100% 道具卡效力，亿级资金受盘子流动性衰减且高阶卡带职级封顶', () => {
+  it('小资金吃满 100% 道具卡效力，亿级资金受盘子流动性衰减且高阶卡带圈层封顶', () => {
     const small = makeGame(3)
     expect(cardLiquidityScale(small, 'cn1')).toBe(1)
     const baseCap = cardNotionalCap(small, 200_000)
@@ -92,7 +92,7 @@ describe('T028 道具卡体量衰减、额度封顶、人物情报含金量与�
     expect(accuracyFor('red', 2, 'fundamental')).toBeGreaterThanOrEqual(0.98)
 
     const g = makeGame(5)
-    expect(maxEnergy(g)).toBeGreaterThanOrEqual(15)
+    expect(maxEnergy(g)).toBe(14)
 
     expect(equipment).toHaveLength(12)
     for (const item of equipment) {

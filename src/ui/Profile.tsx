@@ -1,16 +1,24 @@
+import { LifeHistory } from './LifeHistory'
+import { profitHint } from '../sim/relationships'
+import { outingSlot } from '../sim/outingClock'
 import { useState, type CSSProperties } from 'react'
 import { cards, tiers } from '../content/cards'
-import { careerTierFor, nextCareerTier } from '../content/career'
+import { circles } from '../content/growth'
+import { gateProgress, xpCost } from '../sim/training'
+import { backgroundParts } from '../sim/derivedStats'
+import { netWorth } from '../sim/trading'
 import { cityEvents } from '../content/cityEvents'
 import { achievements, directoryBooks } from '../content/commissions'
 import { origins } from '../content/origins'
-import { districtById, equipment, equipmentById, equipmentSets, statKeys, type Equipment, type Stat } from '../content/places'
+import { districtById, equipment, equipmentById, gearSlots, type GearSlot, statKeys, type Equipment, type Stat } from '../content/places'
 import { roster, type Npc, type NpcTier, type UnlockReq } from '../content/roster'
 import { statColors, statUnlocksByStat } from '../content/statUnlocks'
+import { CrewBonuses, CrewSeats } from './Crew'
+import type { Send } from './Workspace'
 import { cardBackSkinsUnlocked } from '../sim/bonds'
-import { type Game } from '../sim/model'
-import { nextStatUnlock } from '../sim/statUnlocks'
-import { contactThreshold, hasEquipmentSet } from '../sim/stats'
+import { passiveStrength, type Game } from '../sim/model'
+import { hasStatUnlock, nextStatUnlock } from '../sim/statUnlocks'
+import { contactThreshold } from '../sim/stats'
 import { Empty } from './Empty'
 import { avatarPath, faceBoxImgStyle, yuan } from './format'
 import { ListRow } from './ListRow'
@@ -28,7 +36,7 @@ function requirement(g: Game, n: Npc, req: UnlockReq) {
     req.commodityTrades && '大宗成交 ' + threshold(req.commodityTrades) + ' 笔',
     req.foreignProfit && '外股盈利 ' + yuan(threshold(req.foreignProfit)),
     req.techProfit && '科技股盈利 ' + yuan(threshold(req.techProfit)),
-  ].filter(Boolean).join(' · ') || '自由偶遇'
+  ].filter(Boolean).join(' · ') || '无额外门槛'
 }
 
 function GearArt({ item, owned }: { item: Equipment; owned: boolean }) {
@@ -111,13 +119,14 @@ function Directory({ g, goStroll }: { g: Game; goStroll: () => void }) {
                 <div>
                   <small>{rankNames[n.tier]}卡 · {unlocked ? n.role : '尚未结识'}</small>
                   <h3>{unlocked ? n.name : `${n.district} · 神秘人物`}</h3>
-                  <p>{unlocked ? n.passiveDesc : '在对应城区逛逛偶遇后解锁全部档案与被动效果。'}</p>
+                  <p>{unlocked ? n.passiveDesc + '（现在 ' + Math.round(passiveStrength(g,n.passiveEffect)*100) + '%）' : '结识后可查看档案，加入班底即可启用被动。'}</p>
                   <p>常驻城区：{n.district}</p>
                   <small>
                     {unlocked
                       ? `亲密 Lv.${g.contacts[n.id]}${rec && rec.total > 0 ? ` · 命中 ${rec.hit}/${rec.total}` : ''}`
                       : `结识门槛：${n.unlockReq.map(r => requirement(g, n, r)).join(' 或 ')}`}
                   </small>
+                  {unlocked && g.contacts[n.id] >= 3 && <p>{profitHint(g,n.id)}</p>}
                 </div>
               </article>
             </>
@@ -155,35 +164,9 @@ function Directory({ g, goStroll }: { g: Game; goStroll: () => void }) {
 
         {book === 'gear' && (
           <section className="panel-detail directory-grid-panel">
-            <div className="equipment-sets">
-              {equipmentSets.map(set => {
-                const complete = hasEquipmentSet(g, set.id)
-                const ownedCount = set.items.filter(id => g.equipment.includes(id)).length
-                return (
-                  <div key={set.id} className="equip-set-row" data-complete={complete}>
-                    <div className="equip-set-head">
-                      <strong>{set.name} {ownedCount}/3{complete ? ' ✓' : ''}</strong>
-                      <small>{set.desc}</small>
-                    </div>
-                    <div className="equip-set-items gear-art-grid">
-                      {set.items.map(id => {
-                        const e = equipmentById[id]
-                        const owned = g.equipment.includes(id)
-                        return (
-                          <div key={id} className="gear-art-card" data-owned={owned} title={e.name + ' · ' + statsText(e.bonus)}>
-                            <GearArt item={e} owned={owned} />
-                            <div className="gear-art-copy">
-                              <b>{e.name}</b>
-                              <small>{statsText(e.bonus)}</small>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+            <div className="gear-art-grid">{equipment.map(e=><div key={e.id} className="gear-art-card" data-owned={g.equipment.includes(e.id)}>
+              <GearArt item={e} owned={g.equipment.includes(e.id)}/><div className="gear-art-copy"><b>{e.name}</b><small>{gearSlots[e.slot]} · {e.effect}</small></div>
+            </div>)}</div>
             {!gearCount ? <Empty kind="wallet" text="尚未购置城区装备" action="去逛逛采购" go={goStroll} /> : (
               <button type="button" className="px-raised" onClick={goStroll}>去逛逛采购</button>
             )}
@@ -227,12 +210,13 @@ function Directory({ g, goStroll }: { g: Game; goStroll: () => void }) {
   )
 }
 
-export function Profile({ g, close, goStroll }: { g: Game; close: () => void; goStroll: () => void }) {
-  const [tab, select] = useState<'档案' | '名录'>('档案')
+export function Profile({ g, close, goStroll, send }: { g: Game; send: Send; close: () => void; goStroll: () => void }) {
+  const [tab, select] = useState<'我' | '生涯' | '名录'>('我')
   const [expandedStat, setExpandedStat] = useState<Stat | ''>('')
-  const allSetsDone = equipmentSets.every(s => hasEquipmentSet(g, s.id))
-  const career = careerTierFor(g.stats.ability, g.reputation, Object.keys(g.contacts).length)
-  const nextCareer = nextCareerTier(career)
+  const allGear = g.equipment.length === equipment.length
+  const career = circles[g.circle]
+  const nextCareer = circles[g.circle + 1]
+  const parts = backgroundParts(g)
 
   return (
     <PanelShell
@@ -247,29 +231,42 @@ export function Profile({ g, close, goStroll }: { g: Game; close: () => void; go
           value={tab}
           change={select}
           items={[
-            { id: '档案' as const, label: '主角档案' },
+            { id: '我' as const, label: '我' },
+            { id: '生涯' as const, label: '生涯' },
             { id: '名录' as const, label: '上海滩名录' },
           ]}
         />
       }
     >
-      {tab === '档案' ? (
+      {tab === '我' ? (
         <>
           <section className="panel-list identity-card">
             <img src={avatarPath(g.person.avatar)} alt="主角" />
             <h3>{g.person.name}</h3>
-            <small>{g.person.age} 岁 · {origins[g.person.origin].name} · {career.title}</small>
-            <span className="copper-plaque">声望 {g.reputation}{allSetsDone ? ' · 沪上名流' : ''}</span>
+            <small className="identity-facts"><span>{g.person.age} 岁</span><span>· {origins[g.person.origin].name}</span><span>· {career.title}</span></small>
+            <span className="copper-plaque">声望 {g.reputation}{allGear ? ' · 沪上名流' : ''}</span>
             <small className="career-next-note">
               {nextCareer
-                ? `晋升【${nextCareer.title}】：能力≥${nextCareer.minAbility} · 声望≥${nextCareer.minReputation} · 人脉≥${nextCareer.minContacts}（月分红 +${yuan(nextCareer.monthlyBonus)}）`
-                : `已达巅峰职级 · 月分红 +${yuan(career.monthlyBonus)}`}
+                ? `距${nextCareer.title} · 净资产差 ${yuan(Math.max(0, nextCareer.worth - netWorth(g)))} · 声望差 ${Math.max(0, nextCareer.reputation - g.reputation)}`
+                : '已达最高圈层'}
             </small>
+            <div className="wardrobe">{(Object.keys(gearSlots) as GearSlot[]).map(slot=>{
+              const owned=equipment.filter(e=>e.slot===slot && g.equipment.includes(e.id))
+              return <label key={slot}>{gearSlots[slot]}<select aria-label={gearSlots[slot]} value={g.outing.worn[slot]??''}
+                disabled={!outingSlot(g)||!owned.length} onChange={e=>send({type:'EQUIP',id:e.target.value})}>
+                <option value="" disabled>未穿戴</option>{owned.map(e=><option value={e.id} key={e.id}>{e.name}</option>)}</select>
+              </label>
+            })}<small>{!outingSlot(g)?'休市可换装':Object.values(g.outing.worn).map(id=>equipmentById[id].effect).join(' · ')}</small></div>
           </section>
+          <CrewSeats g={g} send={send}/>
           <section className="panel-detail profile-stats">
             {statKeys.map(k => {
               const n = g.stats[k]
               const next = nextStatUnlock(g, k)
+              const gate = k === 'wealth' || k === 'background' ? undefined : gateProgress(g, k)
+              const detail = k === 'wealth' ? '净资产 ' + yuan(netWorth(g))
+                : k === 'background' ? `出身 ${parts.origin} · 人脉 ${parts.network} · 声望 ${parts.reputation}`
+                : n === 100 ? '修炼已满' : `经验 ${g.xp[k]} / ${xpCost(n)}`
               const color = statColors[k]
               return (
                 <div key={k} className="stat-block" style={{ '--stat-color': color } as CSSProperties}>
@@ -294,10 +291,11 @@ export function Profile({ g, close, goStroll }: { g: Game; close: () => void; go
                       ?
                     </button>
                   </div>
+                  <small className="growth-detail">{detail}{gate && g.xp[k] >= xpCost(n) && ` · 卡在 ${n} · ${gate.label}（${Math.min(gate.need, gate.count)} / ${gate.need}）`}</small>
                   {expandedStat === k && (
                     <ul className="stat-tier-list">
                       {statUnlocksByStat[k].map(u => (
-                        <li key={u.id} className={n >= u.threshold ? 'is-done' : ''}>
+                        <li key={u.id} className={hasStatUnlock(g, k, u.threshold) ? 'is-done' : ''}>
                           <b>{u.threshold}</b>
                           <span>{u.label}</span>
                           <small>{u.detail}</small>
@@ -308,9 +306,10 @@ export function Profile({ g, close, goStroll }: { g: Game; close: () => void; go
                 </div>
               )
             })}
+            <CrewBonuses g={g}/>
           </section>
         </>
-      ) : (
+      ) : tab === '生涯' ? <LifeHistory g={g} /> : (
         <Directory g={g} goStroll={goStroll} />
       )}
     </PanelShell>

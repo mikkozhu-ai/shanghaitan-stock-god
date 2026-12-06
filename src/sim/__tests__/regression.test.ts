@@ -1,10 +1,11 @@
-import { maxEnergy, salaryMultiplier, financeFactor } from '../stats'
+import { quietLife } from '../lifeLine'
+import { train, maxEnergy, salaryMultiplier, financeFactor } from '../stats'
 import { feeRate } from '../trading'
 import { describe, expect, it } from 'vitest'
 import { assets, categories } from '../../content/assets'
 import { cards } from '../../content/cards'
 import { visitCompany } from '../social'
-import { events } from '../../content/events'
+import { cityEvents as events } from '../../content/cityEvents'
 import { origins, type OriginId } from '../../content/origins'
 import { createGame, rankings, reduceGame } from '../state'
 import { type Game, TICKS, assetById } from '../model'
@@ -12,12 +13,14 @@ import { buyHome, closePosition, netWorth, sellHome, trade, sizes } from '../tra
 import { projectBill, settleMonth } from '../billing'
 import { dateAt, generateMacro, TOTAL_WEEKS } from '../macro'
 import { confirmStatement, nextMonth, openNextDay, prepareWeek, tickMarket } from '../market'
-import { encounter, research, rest } from '../actions'
+import { observe } from '../fieldResearch'
+import { resolveCityEvent } from '../cityEvents'
+import { strollPlace } from '../social'
 import { loadArchive, recordGame, SAVE_KEY, saveArchive } from '../storage'
 
 const game = (seed = 41, origin: OriginId = 'coder') => createGame({ name:'阿申', age:25, origin, avatar:'broker_f' }, seed)
 
-const week = (g: Game) => { for (let i = 0; i < TICKS; i++) { tickMarket(g); openNextDay(g) } if (g.pendingStatement) confirmStatement(g) }
+const week = (g: Game) => { for (let i = 0; i < TICKS; i++) { quietLife(g); tickMarket(g); openNextDay(g) } if (g.pendingStatement) confirmStatement(g) }
 const memory = () => {
   const m = new Map<string,string>()
   return { getItem: (k:string) => m.get(k) ?? null, setItem: (k:string,v:string) => { m.set(k,v) }, removeItem: (k:string) => { m.delete(k) } }
@@ -183,6 +186,7 @@ describe('交易与月结', () => {
 describe('小游戏会话与每周次数', () => {
   it('开启商K扣除2点精力、现金与本周次数，并推进 RNG', () => {
     const g = game(17, 'coder'), before = g.rng
+    while (!g.closed) tickMarket(g)
     const next = reduceGame(g, { type: 'START_MINIGAME', kind: 'ktv', tier: 'normal' })
     expect(next.energy).toBe(maxEnergy(g) - 2)
     expect(next.ktvLeft).toBe(1)
@@ -192,40 +196,27 @@ describe('小游戏会话与每周次数', () => {
 })
 
 describe('养成、时钟与存档', () => {
-  it('意外事件入账、永久特质及精力门槛', () => {
-    const g = game()
-    encounter(g)
-    const e = events.find(e => g.notice.startsWith(e.title))!
-    expect(g.cash).toBe(origins.coder.cash + e.cash)
-    expect(g.energy).toBe(maxEnergy(g)-2)
-    if (e.trait) expect(g.traits).toContain(e.trait)
-    g.energy = 0
-    const rng = g.rng
-    encounter(g)
-    expect(g.rng).toBe(rng)
+  it('城市事件结算真实代价与收益，重复回复不入账', () => {
+    const g=game(); g.pendingCityEvent={ eventId:'bund_wallet',districtId:'bund',dayKey:0 }
+    const rep=g.reputation
+    resolveCityEvent(g,'police'); resolveCityEvent(g,'police')
+    expect(g.reputation).toBe(rep+3)
+    expect(g).not.toHaveProperty('traits')
   })
-  it('实地调研仅点亮当前市场的一到两个真实方向', () => {
-    const g = game()
-    research(g,'comm')
-    expect(g.energy).toBe(maxEnergy(g)-2)
-    const researched = assets.filter(a => a.category === 'comm' && g.quotes[a.id].insight)
-    expect([1,2]).toContain(researched.length)
-    expect(g.news.at(-1)?.text).toContain(researched[0].name)
+  it('实地调研取得当前方向的一条观察', () => {
+    const g=game(); g.phase='breakToNight'; observe(g,'gold')
+    expect(g.energy).toBe(maxEnergy(g)-1)
+    expect(g.signals.at(-1)).toMatchObject({source:'field',assetId:'cm1'})
+    expect(g.news.at(-1)?.text).toContain(assetById.cm1.name)
   })
-  it('每周休整恢复精力，永久成长影响后续账单或行动', () => {
-    const g = game()
-    for (let w = 0; w < 120; w++) {
-      const recovery = 6 + (g.traits.includes('resilient') ? 2 : 0)
-      g.energy = 1; rest(g); expect(g.energy).toBe(recovery)
-      const rng = g.rng
-      rest(g); expect(g.rng).toBe(rng)
-      week(g)
+  it('每周休整恢复精力，重复到访不重复收费', () => {
+    const g=game(); g.phase='weekend'
+    for (let w=0;w<120;w++) {
+      g.week=w; g.energy=1; g.pendingCityEvent=null; strollPlace(g,'wutong','alleyWonton')
+      expect(g.energy).toBe(2); const cash=g.cash
+      strollPlace(g,'wutong','alleyWonton'); expect(g.cash).toBe(cash)
     }
-    expect(g.traits).toHaveLength(4)
-    expect(projectBill(g).living).toBeCloseTo(origins.coder.living * .88)
-    const before = g.energy
-    research(g,'fi')
-    expect(g.energy).toBe(before - 1)
+    expect(projectBill(g).living).toBeCloseTo(origins.coder.living)
   })
   it('同 seed 可复现，每轮洗牌覆盖八种周期', () => {
     const one = generateMacro(1)
@@ -308,7 +299,10 @@ describe('养成、时钟与存档', () => {
     const student = game(19,'prodigy'), coder = game(19)
     const start = student.stats.ability
     for (const g of [student,coder]) visitCompany(g,'cn5',0)
-    expect(student.stats.ability - start).toBe(2)
+    expect(student.stats.ability - start).toBe(0)
+    for (const g of [student,coder]) train(g, { ability: 8 })
+    expect(student.xp.ability).toBe(16)
+    expect(coder.xp.ability).toBe(8)
     expect(student.signals.at(-1)?.assetId).toBe('cn5')
     expect(student.signals.at(-1)?.topic).toBe('fundamental')
     expect(coder.signals.at(-1)?.assetId).toBe('cn5')
@@ -329,6 +323,7 @@ describe('养成、时钟与存档', () => {
     const next = reduceGame(pending,{type:'CONFIRM_STATEMENT'})
     expect(next.week).toBe(4)
     expect(JSON.stringify(g)).toBe(snapshot)
+    while (!next.closed) tickMarket(next)
     const inTable = reduceGame(next,{ type:'START_MINIGAME', kind:'table' })
     expect(inTable.activeMinigame?.kind).toBe('table')
     expect(reduceGame(inTable,{ type:'month' })).toBe(inTable)

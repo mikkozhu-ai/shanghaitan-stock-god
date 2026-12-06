@@ -39,6 +39,9 @@ function progressBar(from: number, until: number, now: number) {
 function sourceLabel(s: Signal): string {
   if (s.source === 'npc') return npcById[s.sourceId ?? '']?.name ?? '人物'
   if (s.source === 'card') return s.cardName ?? '量化卡'
+  if (s.source === 'field') return '调研'
+  if (s.source === 'calendar') return '日历预告'
+  if (s.source === 'street') return '街头风声'
   if (s.source === 'news') return '市场快讯'
   return '宏观月报'
 }
@@ -74,14 +77,14 @@ export function IntelBook({
   onOpenMail?: (mailId: string) => void
 }) {
   const now = clock(g)
-  const [sourceFilter, setSourceFilter] = useState<'all' | 'npc' | 'card'>('all')
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'npc' | 'card' | 'field' | 'calendar' | 'street'>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired'>('all')
   const [assetFilter, setAssetFilter] = useState<string>('all')
   const [selectedId, setSelectedId] = useState<string>(initialSignalId ?? '')
 
   // 情报页仅归档私密前瞻情报（人物打听 + 道具卡测算）；公开市场新闻统一在「快讯」页签查看
   const privateSignals = useMemo(
-    () => g.signals.filter(s => s.source === 'npc' || s.source === 'card'),
+    () => g.signals.filter(s => s.source !== 'news' && s.source !== 'report'),
     [g.signals],
   )
 
@@ -126,7 +129,7 @@ export function IntelBook({
           items={[
             { id: 'all', label: '全部线索' },
             { id: 'npc', label: '人物打听' },
-            { id: 'card', label: '道具卡' },
+            { id: 'card', label: '道具卡' }, {id:'field',label:'调研'}, {id:'calendar',label:'日历'}, {id:'street',label:'街头'},
           ]}
         />
         <Tabs

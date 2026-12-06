@@ -19,7 +19,7 @@ it('信用债票息加成只覆盖六只信用与结构化标的，承销团保�
     expect(trade(g, a.id, 'long', 1, .1)).toBe(true)
     const base = projectBill(g).coupon
     expect(base).toBeGreaterThan(0)
-    g.contacts.b02 = 1
+    g.contacts.b02 = 5; g.crew = ['b02']
     expect(projectBill(g).coupon).toBeCloseTo(base * (eligible ? 1.08 : 1))
     g.inventory = ['creditLine']
     useItem(g, 0, a.id)

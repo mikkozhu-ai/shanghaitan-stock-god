@@ -9,6 +9,8 @@ import { SAVE_KEY } from '../sim/storage'
 import { weekendHeaderFor } from '../sim/weekend'
 import { BreakControls } from './BreakControls'
 import { percent, tone, yuan } from './format'
+import { outingSlot } from '../sim/outingClock'
+import { slotNames } from '../content/outing'
 import { PixelIcon } from './Visuals'
 import type { Panel, Send } from './Workspace'
 
@@ -86,6 +88,7 @@ export function TopBar({ g, speed, setSpeed, paused, stopped = paused, pause, se
   const day = [g.seed, g.week, Math.floor(g.tick / BARS_PER_DAY)].join('/')
   const worth = netWorth(g)
   const stamp = calendarAt(g.week, g.tick, g.closed), date = stamp.slice(0, -6), time = stamp.slice(-5)
+  const slot = outingSlot(g)
   const resting = g.phase === 'breakToNight' || g.phase === 'breakToDay'
   const isWeekend = g.phase === 'weekend'
   const wkHead = isWeekend ? weekendHeaderFor(g.seed, g.week) : null
@@ -93,7 +96,7 @@ export function TopBar({ g, speed, setSpeed, paused, stopped = paused, pause, se
     <div className="brand"><PixelIcon name="skyline" /><h1>上海滩股神</h1></div>
     <div className="session">
       <span data-night={g.session === 'night'} data-weekend={isWeekend}>
-        {isWeekend ? `周末 · ${wkHead?.districtName}` : g.session === 'night' ? '夜盘' : '日盘'}
+        {panelOpen && slot ? '休市' : isWeekend ? `周末 · ${wkHead?.districtName}` : g.session === 'night' ? '夜盘' : '日盘'}
       </span>
       <time title={stamp}>
         <span className="wide-label">{isWeekend ? wkHead?.weather : date}</span>
@@ -101,7 +104,7 @@ export function TopBar({ g, speed, setSpeed, paused, stopped = paused, pause, se
       </time>
     </div>
     <div className="clock px-inset"><button className="px-raised play" onClick={pause} aria-label={paused ? '播放' : '暂停'}><PixelIcon name={paused ? 'play' : 'pause'} /></button>
-      <div className="clock-screen">{panelOpen && <b className="paused-label">Ⅱ 行情暂停中</b>}
+      <div className="clock-screen">{panelOpen && <b className="paused-label">{slot ? '休市 · ' + slotNames[slot] : 'Ⅱ 行情暂停中'}</b>}
         {isWeekend ? (
           <button type="button" className="px-raised entry-cta start-week-btn" hidden={panelOpen} onClick={() => send({ type: 'startNextWeek' })}>
             开始新的一周

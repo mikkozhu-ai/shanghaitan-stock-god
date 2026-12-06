@@ -1,3 +1,4 @@
+import { quietLife } from '../lifeLine'
 import { describe, expect, it } from 'vitest'
 import { assets } from '../../content/assets'
 import { origins, type OriginId } from '../../content/origins'
@@ -30,6 +31,7 @@ function makeGame(origin: OriginId, seed: number, totalMonths?: number): Game {
 function runIdle17Years(origin: OriginId, seed: number) {
   const g = makeGame(origin, seed)
   while (!g.ended) {
+    quietLife(g)
     if (g.pendingStatement) confirmStatement(g)
     else nextMonth(g)
   }
@@ -45,6 +47,7 @@ function runMonkey17Years(seed: number) {
   const g = makeGame('coder', seed)
   const rng = sequence(seed ^ 0x55aa33cc)
   while (!g.ended) {
+    quietLife(g)
     g.commissions = []
     if (g.pendingCard) {
       replaceCard(g, null)
@@ -68,16 +71,20 @@ function runMonkey17Years(seed: number) {
 
 function runInformed17Years(seed: number) {
   const g = makeGame('coder', seed)
+  const snapshots: number[] = []
   // 模拟一个经营人脉、严格按人物传闻与题材风向做 25% 仓位交易的玩家
   const reliableNpcs = roster.filter(n => ['r02', 'g01', 'p01', 'p03', 'p04'].includes(n.id))
   for (const n of reliableNpcs) g.contacts[n.id] = 3
 
   while (!g.ended) {
+    quietLife(g)
     if (g.pendingCard) {
       replaceCard(g, null)
       continue
     }
     if (g.pendingStatement) {
+      const months = g.bills.length + 1
+      if ([36, 60, 120].includes(months)) snapshots.push(g.reputation)
       confirmStatement(g)
       continue
     }
@@ -116,7 +123,8 @@ function runInformed17Years(seed: number) {
     }
     nextDay(g)
   }
-  return netWorth(g) / g.startingWorth
+  if (process.env.SHGS_BALANCE_REPORT) console.log('按情报交易', seed, snapshots.join(' / '))
+  return { multiple: netWorth(g) / g.startingWorth, snapshots }
 }
 
 const yieldTick = () => new Promise<void>(r => setImmediate(r))
@@ -132,6 +140,7 @@ describe('T025 数值平衡与爽点验收', () => {
       await yieldTick()
     }
     const med = median(results.map(r => r.multiple))
+    console.log('默认生涯',origin,med)
     if (origin === 'coder') coderIdleMedian = med
     expect(med, `${origin} 躺平中位数倍数=${med.toFixed(2)}`).toBeGreaterThanOrEqual(1.5)
     expect(med, `${origin} 躺平中位数倍数=${med.toFixed(2)}`).toBeLessThanOrEqual(3.0)
@@ -154,12 +163,18 @@ describe('T025 数值平衡与爽点验收', () => {
   }, 120000)
 
   it('3. 知情策略（严格按人物传闻方向、每次 25% 仓位）的 5-seed 中位数 ≥ ×10', async () => {
-    const informedResults = []
+    const informedResults: ReturnType<typeof runInformed17Years>[] = []
     for (const s of SEEDS) {
       informedResults.push(runInformed17Years(s))
       await yieldTick()
     }
-    const informedMed = median(informedResults)
+    const [third, fifth, tenth] = [0, 1, 2].map(i => median(informedResults.map(r => r.snapshots[i])))
+    expect(third).toBeGreaterThanOrEqual(25)
+    expect(third).toBeLessThanOrEqual(45)
+    expect(fifth).toBeGreaterThanOrEqual(40)
+    expect(fifth).toBeLessThanOrEqual(70)
+    expect(tenth).toBeGreaterThanOrEqual(70)
+    const informedMed = median(informedResults.map(r => r.multiple))
     expect(informedMed, `informed median=${informedMed.toFixed(2)}`).toBeGreaterThanOrEqual(10)
   }, 120000)
 
@@ -176,6 +191,7 @@ describe('T025 数值平衡与爽点验收', () => {
       let lastWeek = g.week
       const prev: Record<string, number> = Object.fromEntries(assets.map(a => [a.id, g.quotes[a.id].price]))
       while (g.week < 96 && !g.ended) {
+        quietLife(g)
         if (g.pendingStatement) {
           confirmStatement(g)
           continue
@@ -219,14 +235,15 @@ describe('T025 数值平衡与爽点验收', () => {
     expect(btcMean, `btcMean=${btcMean.toFixed(2)}%`).toBeLessThanOrEqual(4.5)
   }, 60000)
 
-  it('5. 神童到 22 岁自动大学毕业获得收入，躺平终局净资产为正且在 1.5x ~ 3.0x', () => {
+  it('5. 神童到 22 岁选择默认大厂去向获得收入，躺平终局净资产为正且在 1.5x ~ 3.0x', () => {
     const g = makeGame('prodigy', 41)
     let incomeAt21 = -1
     let incomeAt22 = -1
     while (!g.ended) {
+      quietLife(g)
       if (g.pendingStatement) {
-        if (g.person.age === 21) incomeAt21 = g.pendingStatement.income.salary
-        if (g.person.age === 22 && incomeAt22 < 0) incomeAt22 = g.pendingStatement.income.salary
+        if (g.person.age === 21) { incomeAt21 = g.pendingStatement.income.salary; expect(g.pendingStatement.income.allowance).toBe(330) }
+        if (g.person.age === 22 && incomeAt22 < 0) { incomeAt22 = g.pendingStatement.income.salary; expect(g.pendingStatement.income.allowance).toBe(0) }
         confirmStatement(g)
       } else {
         nextMonth(g)
@@ -244,6 +261,7 @@ describe('T025 数值平衡与爽点验收', () => {
     const g5 = makeGame('coder', 7, 60)
     expect(g5.totalMonths).toBe(60)
     while (!g5.ended) {
+      quietLife(g5)
       if (g5.pendingStatement) confirmStatement(g5)
       else nextMonth(g5)
     }

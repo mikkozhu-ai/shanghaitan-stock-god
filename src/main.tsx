@@ -24,6 +24,7 @@ import './styles/minigames.css'
 import './styles/ktv.css'
 import './styles/meng-zha.css'
 import './styles/card-use.css'
+import './styles/outings.css'
 import { installScale } from './ui/scale'
 
 installScale()

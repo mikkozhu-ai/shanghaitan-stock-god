@@ -1,3 +1,5 @@
+import { LifeDialog } from './LifeDialog'
+import { circles } from '../content/growth'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BGM_TRACKS, getBgmState, isBgmDistressed, muteBgm, nextBgmTrack, playBgm, setBgmDistressed, subscribeBgm } from '../audio/bgm'
 import { playBigWinSfx, playTradeSfx } from '../audio/sfx'
@@ -23,7 +25,7 @@ import { PanelFeedback } from './PanelShell'
 import { Profile } from './Profile'
 import { RewardReveal } from './RewardReveal'
 import { Stroll } from './SocialPanels'
-import { RevealNpcDialog } from './StrollPanel'
+import { OutingSummary } from './OutingSummary'
 import { MonthlyDialog } from './Statement'
 import { BottomLordDock, LeftTradingDesk, RightMarketGrid, TopBar, type Panel, type Send } from './Workspace'
 
@@ -38,10 +40,8 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
   const [speed, setSpeed] = useState(1), [paused, pause] = useState(false)
   const [panel, open] = useState<Panel>(''), [slot, setSlot] = useState<number | null>(null)
   const [ktvPickerOpen, setKtvPickerOpen] = useState(false)
-  const [tableUnlockedNpc, setTableUnlockedNpc] = useState<string | null>(null)
+  const [seenOuting,setSeenOuting] = useState(g.pendingCityEvent ? -1 : g.lastStroll?.id ?? -1)
   const [mailTargetId, setMailTargetId] = useState<string | undefined>(undefined)
-  const [actionNpcId, setActionNpcId] = useState<string | undefined>(undefined)
-  const [holdCityEvent, setHoldCityEvent] = useState(false)
   const [highlightSignalId, setHighlightSignalId] = useState<string | undefined>(undefined)
   const [intelPulse, setIntelPulse] = useState(0)
   const [quantWatch, setQuantWatch] = useState<{ cardId: ItemId; prevNoticeId: number; prevSignals: number } | null>(null)
@@ -79,17 +79,13 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
   useEffect(() => {
     const old = previous.current
     previous.current = g
-    // 牌局胜利当场结识人物时记录待弹出
-    if (g.pendingOffer?.unlockedNpcId && g.pendingOffer !== old.pendingOffer) {
-      setTableUnlockedNpc(g.pendingOffer.unlockedNpcId)
-    }
     if (g.activeMinigame) setKtvPickerOpen(false)
     const npc = Object.keys(g.contacts).find(id => !old.contacts[id])
     const gear = equipment.find(e => g.equipment.includes(e.id) && !old.equipment.includes(e.id))
     const mail = g.inbox.at(-1)
-    const message = [npc && '结识 ' + npcById[npc].name, gear && '永久装备 · ' + gear.name,
+    const message = [g.circle > old.circle && '圈层晋升 · ' + circles[g.circle].title, npc && '结识 ' + npcById[npc].name, gear && '永久装备 · ' + gear.name,
       mail?.clue && mail.id !== old.inbox.at(-1)?.id && '取得线索 · ' + mail.clue.keyword].filter(Boolean).join('　')
-    if (message) setResult({ message })
+    if (message && !g.pendingOffer && g.lastStroll?.id === old.lastStroll?.id) setResult({ message })
   }, [g])
 
   useEffect(() => {
@@ -170,17 +166,19 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
   }, [])
 
   const minigameActive = ktvPickerOpen || !!g.activeMinigame || !!g.pendingOffer
-  const stopped = paused || !visible || portrait || !!panel || slot !== null || !!quantReport || minigameActive || !!g.pendingCard || !!g.pendingStatement || !!g.pendingCityEvent
+  const last = g.lastStroll
+  const externalReceipt = panel !== 'stroll' && last && last.id !== seenOuting && (last.venueId.startsWith('meal-') || ['ktvClub','cardRoom'].includes(last.venueId))
+  const stopped = !!externalReceipt || paused || !visible || portrait || !!panel || slot !== null || !!quantReport || minigameActive || !!g.pendingCard || !!g.pendingStatement || !!g.pendingCityEvent || !!g.pendingLifeEvent
   useEffect(() => {
     if (stopped || g.closed) return
     const timer = window.setTimeout(() => send({ type: 'tick' }), 500 / speed)
     return () => window.clearTimeout(timer)
   }, [stopped, speed, g.week, g.tick, g.closed, send])
   useEffect(() => {
-    setToast(g.notice)
+    setToast(g.lastStroll && (g.noticeId === g.lastStroll.id || g.lastStroll.summary.endsWith(g.notice)) ? '' : g.notice)
     const timer = window.setTimeout(() => setToast(''), 2400)
     return () => window.clearTimeout(timer)
-  }, [g.noticeId, g.notice])
+  }, [g.noticeId, g.notice, g.lastStroll])
 
   function sound() {
     if (music) muteBgm()
@@ -193,7 +191,6 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
   function navigate(next: Panel) {
     setResult(null)
     setMailTargetId(undefined)
-    setActionNpcId(undefined)
     setSlot(null)
     if (panel === next) { close(); return }
     open(next)
@@ -207,10 +204,6 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
     setMailTargetId(mailId)
     open('mail')
   }
-  function openSpecificNpc(npcId: string) {
-    setActionNpcId(npcId)
-    open('action')
-  }
   function inspect(i: number) {
     if (panel) close()
     setSlot(cur => cur === i ? null : i)
@@ -221,7 +214,7 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
     }
     send(cmd)
   }
-  const panelOpen = !!panel || slot !== null || !!quantReport || minigameActive || !!g.pendingStatement || !!g.pendingCard || !!g.pendingCityEvent
+  const panelOpen = !!externalReceipt || !!panel || slot !== null || !!quantReport || minigameActive || !!g.pendingStatement || !!g.pendingCard || !!g.pendingCityEvent || !!g.pendingLifeEvent
   const isWeekend = g.phase === 'weekend'
   const wkHead = isWeekend ? weekendHeaderFor(g.seed, g.week) : null
   const targetingCardId = slot !== null ? g.inventory[slot] : undefined
@@ -252,7 +245,7 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
           <aside className="weekend-ribbon px-frame" aria-label="周末模式">
             <div>
               <strong>周末休市 · {wkHead?.districtName}（{wkHead?.weather}）</strong>
-              <small>精力已回复 · 逛逛有商K、牌局与周末限定特色，也可约见人脉</small>
+              <small>精力已回复 · 在城市日历安排行程，或去静安寺商K、外滩牌局</small>
             </div>
             <div className="weekend-ribbon-actions">
               <button type="button" className="px-raised" onClick={() => open('stroll')}>去逛逛</button>
@@ -263,26 +256,24 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
         )}
         {!panel && activeBanner && <RevealBannerToast banner={activeBanner} onDismiss={() => setActiveBanner(null)} />}
         {activeClose && <CloseSummaryCard summary={activeClose} onDismiss={() => setActiveClose(null)} />}
-        <PanelFeedback.Provider value={{ toast, result: result?.message ?? '', dismiss: () => setResult(null) }}>
+        <PanelFeedback.Provider value={{ toast: panel === 'stroll' || externalReceipt ? '' : toast, result: result?.message ?? '', dismiss: () => setResult(null) }}>
           {panel === 'stroll' && (
             <Stroll
               g={g}
               send={sendWithSfx}
               close={close}
-              openNpc={openSpecificNpc}
-              onEventDelay={setHoldCityEvent}
               onOpenKtv={() => { close(); setKtvPickerOpen(true) }}
             />
           )}
           {panel === 'action' && (
             <ActionPanel
               g={g} send={sendWithSfx} close={close} goStroll={() => open('stroll')}
-              currentAssetId={asset.id} initialNpcId={actionNpcId} locate={locateAsset} openMail={openSpecificMail}
+              currentAssetId={asset.id} locate={locateAsset} openMail={openSpecificMail}
               onIntelCollected={() => setIntelPulse(p => p + 1)} reduced={reduced}
             />
           )}
           {panel === 'mail' && <IntelNet g={g} send={sendWithSfx} close={close} locate={(id, sig) => locateAsset(id, sig)} initialMailId={mailTargetId} />}
-          {panel === 'profile' && <Profile g={g} close={close} goStroll={() => open('stroll')} />}
+          {panel === 'profile' && <Profile send={sendWithSfx} g={g} close={close} goStroll={() => open('stroll')} />}
         </PanelFeedback.Provider>
       </div>
       <BottomLordDock g={g} open={navigate} panel={panel} card={inspect} received={received} intelPulse={intelPulse} />
@@ -317,13 +308,7 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
         <MengZhaModal g={g} send={sendWithSfx} reduced={reduced} />
       )}
       {g.pendingOffer && <RewardReveal g={g} send={sendWithSfx} reduced={reduced} />}
-      {!g.pendingOffer && !g.pendingCard && tableUnlockedNpc && (
-        <RevealNpcDialog
-          npcId={tableUnlockedNpc}
-          onClose={() => setTableUnlockedNpc(null)}
-          onMeet={id => { setTableUnlockedNpc(null); openSpecificNpc(id) }}
-        />
-      )}
+      {externalReceipt && !g.pendingCard && <OutingSummary g={g} send={sendWithSfx} place={last.venueId} receipt={last} close={()=>setSeenOuting(last.id)}/>}
       {g.pendingCard && (
         <ReplaceDialog
           g={g}
@@ -333,8 +318,9 @@ export function Terminal({ g, send, home, crt, toggleCrt, portrait = false }: { 
           }}
         />
       )}
-      {g.pendingCityEvent && !holdCityEvent && <CityEventDialog g={g} send={sendWithSfx} />}
-      {g.pendingStatement && (
+      {g.pendingLifeEvent && <LifeDialog g={g} send={sendWithSfx} />}
+      {g.pendingCityEvent && !g.pendingLifeEvent && !externalReceipt && !g.pendingCard && panel !== 'stroll' && <CityEventDialog g={g} send={sendWithSfx} />}
+      {g.pendingStatement && !g.pendingLifeEvent && (
         <MonthlyDialog
           bill={g.pendingStatement}
           g={g}

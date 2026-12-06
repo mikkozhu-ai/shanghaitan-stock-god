@@ -1,3 +1,4 @@
+import type { ItemId } from './cards'
 import type { FiveStats, PlaceId, Stat } from './places'
 
 export type NpcTier = 'red' | 'gold' | 'purple' | 'blue' | 'normal'
@@ -6,7 +7,7 @@ export interface FaceBox { x: number; y: number; size: number }
 export interface Npc {
   id: string; name: string; tier: NpcTier; role: string; district: string; portrait: string; faceBox: FaceBox; encounterPlace: PlaceId
   companyAssetId?: string; focusStats: Stat[]; unlockReq: UnlockReq[]; passiveDesc: string
-  passiveEffect: string; mailTopic: string; unlockedCardId?: string
+  passiveEffect: string; mailTopic: string; unlockedCardId?: ItemId
 }
 const DEFAULT_NPC_FACE: FaceBox = { x: 50, y: 17, size: 22 }
 /** 按 998×1331 写实全身立绘实测标定的 36 位人物脸部特写框 */
@@ -33,7 +34,7 @@ const NPC_FACE_BOXES: Record<string, FaceBox> = {
 // 同一门槛对象中的条件须全部满足，多组门槛可任选一组。
 function npc<E extends string>(id: string, name: string, role: string, district: string, encounterPlace: PlaceId,
   companyAssetId: string | undefined, focusStats: Stat[], unlockReq: UnlockReq[], passiveEffect: E,
-  passiveDesc: string, mailTopic: string, unlockedCardId?: string, faceBox?: FaceBox): Npc & { passiveEffect: E } {
+  passiveDesc: string, mailTopic: string, unlockedCardId?: ItemId, faceBox?: FaceBox): Npc & { passiveEffect: E } {
   const tiers: Record<string, NpcTier> = { r: 'red', g: 'gold', p: 'purple', b: 'blue', n: 'normal' }
   return {
     id, name, tier: tiers[id[0]], role, district, encounterPlace, companyAssetId, focusStats, unlockReq,
@@ -67,9 +68,9 @@ export const roster = [
   npc('b11', '陆嘉禾', '并购律所律师', '外滩', 'cafe', 'cn11', ['background', 'ability'], [{ stats: { background: 18 } }], 'legalCover', '监管冲击损失减40%', '地产并购合规问询'),
   npc('b12', '徐清越', '财经主编', '静安寺', 'school', 'gl10', ['charm', 'ability'], [{ stats: { charm: 20 } }], 'press', '舆情干预效果增25%', '文娱市场舆情简报'),
   npc('n01', '小周', '营业部客户经理', '陆家嘴', 'cafe', 'cn10', ['charm'], [{}], 'stockFees', '股票佣金减15%', '沪港美开盘前瞻'),
-  npc('n02', '老陈', '茶楼掌柜', '静安寺', 'tea', 'gl11', ['background'], [{}], 'restBonus', '休整额外恢复1精力', '酒饮经销商席间谈'),
+  npc('n02', '老陈', '茶楼掌柜', '静安寺', 'tea', 'gl11', ['background'], [{}], 'restBonus', '周末多回复1点精力', '酒饮经销商席间谈'),
   npc('n03', '阿凯', '芯片测试工程师', '张江', 'school', 'cn5', ['ability'], [{}], 'fabWatch', '每月可能收到产线消息', '晶圆厂排产单'),
-  npc('n04', '林小满', '咖啡店长', '陆家嘴', 'cafe', 'cn1', ['charm'], [{}], 'coffeeBreak', '休整时额外恢复1点精力', '基金经理席间谈'),
+  npc('n04', '林小满', '咖啡店长', '陆家嘴', 'cafe', 'cn1', ['charm'], [{}], 'coffeeBreak', '每周一开盘多回复1点精力', '基金经理席间谈'),
   npc('n05', '孙哥', '夜班专车司机', '外滩', 'tea', 'cn6', ['vitality'], [{}], 'freeRide', '外滩陆家嘴行动有机会免精力', '商圈夜间客流'),
   npc('n06', '王会计', '审计项目经理', '陆家嘴', 'cafe', 'fi5', ['ability'], [{}], 'budget', '固定生活费减6%', '审计账目排雷'),
   npc('n07', '阿杰', '老西门卡店老板', '静安寺', 'gallery', 'al5', ['charm'], [{}], 'cardPrice', '卡牌买价优惠3%', '评级卡门店急售'),

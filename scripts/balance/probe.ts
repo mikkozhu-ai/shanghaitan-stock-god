@@ -1,3 +1,4 @@
+import { quietLife } from '../../src/sim/lifeLine'
 ﻿import { createGame, reduceGame } from '../../src/sim/state'
 import { assets } from '../../src/content/assets'
 import { netWorth } from '../../src/sim/trading'
@@ -16,6 +17,7 @@ for (const seed of [11, 22, 33]) {
   for (const a of assets) { prevDay[a.id] = g.quotes[a.id].price; prevWeek[a.id] = g.quotes[a.id].price }
   let lastWeek = g.week
   for (let d = 0; d < 5 * 4 * 24; d++) { // ~24 months
+    quietLife(g)
     g = reduceGame(g, { type: 'nextDay' } as never)
     while (g.pendingStatement) {
       incomeMonths.push(g.cash - lastMonthCash)

@@ -1,3 +1,4 @@
+import { startingStats } from '../sim/derivedStats'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { assets, categories } from '../content/assets'
 import { avatarFaceBox, origins, type Gender, type OriginId } from '../content/origins'
@@ -59,6 +60,7 @@ export function Entry({
   const holdTimeout = useRef<number | null>(null)
   const holdInterval = useRef<number | null>(null)
   const o = origins[origin]
+  const previewStats = startingStats(origin)
   const avatar = o.avatars[gender]
 
   function stopHold() {
@@ -259,7 +261,7 @@ export function Entry({
               </div>
               <div className="entry-stats">
                 {statKeys.map(k => {
-                  const n = o.stats[k]
+                  const n = previewStats[k]
                   return (
                     <div className="entry-stat" key={k}>
                       <b>{statNames[k]}</b>

@@ -91,7 +91,7 @@ function MailFolderTab({
             <section className="panel-detail">
               {mail ? (
                 mail.statement ? <Statement key={mail.id} bill={mail.statement} /> :
-                  <MailReader mail={mail} send={send} locate={locate} now={clock(g)} />
+                  <MailReader cash={g.cash} mail={mail} send={send} locate={locate} now={clock(g)} />
               ) : (
                 <Empty kind="mail" text={emptyText} />
               )}
@@ -157,7 +157,7 @@ export function IntelNet({
   const unreadNews = news.filter(m => !m.read).length
   const unreadBills = bills.filter(m => !m.read).length
 
-  const privateSignalCount = g.signals.filter(s => s.source === 'npc' || s.source === 'card').length
+  const privateSignalCount = g.signals.filter(s => s.source !== 'news' && s.source !== 'report').length
   const tabItems = [
     { id: 'signals' as const, label: '情报', count: privateSignalCount || undefined },
     { id: 'letters' as const, label: '来信', count: unreadLetters || undefined },

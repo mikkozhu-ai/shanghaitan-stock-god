@@ -1,3 +1,4 @@
+import { quietLife } from '../lifeLine'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { assets, factorSectors } from '../../content/assets'
 import { BARS_PER_SESSION, TICKS } from '../calendar'
@@ -31,6 +32,7 @@ function playCareer(seed: number) {
   const daily = Object.fromEntries(assets.map(a => [a.id, [] as number[]]))
   let lowest = Infinity, highest = 0
   while (!g.ended) {
+    quietLife(g)
     const opens = assets.map(a => g.quotes[a.id].price)
     nextDay(g)
     assets.forEach((a, i) => {
@@ -54,7 +56,7 @@ function playCareer(seed: number) {
 
 describe('四层定价的完整生涯样本', () => {
   let careers: ReturnType<typeof playCareer>[]
-  beforeAll(() => { careers = [41, 204].map(playCareer) }, 30_000)
+  beforeAll(() => { careers = [41, 204, 19].map(playCareer) }, 60_000)
 
   it('同市场 66 对股票的日收益正相关，同行更强，国债与周期股及高息信用债反向', () => {
     for (const { daily } of careers) {
@@ -78,7 +80,7 @@ describe('四层定价的完整生涯样本', () => {
       return ranked[0].id
     })
     expect(Math.min(...careers.flatMap(c => Object.values(c.multiples)))).toBeLessThan(1)
-    expect(new Set(leaders).size).toBe(2)
+    expect(new Set(leaders).size).toBeGreaterThanOrEqual(2)
     expect(new Set(assets.map(a => a.factorSector))).toEqual(new Set(factorSectors))
     expect(factorSectors).toHaveLength(14)
     for (const a of stocks) {

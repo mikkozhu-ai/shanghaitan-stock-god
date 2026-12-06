@@ -1,3 +1,4 @@
+import { quietLife } from '../src/sim/lifeLine'
 import { describe, expect, it } from 'vitest'
 import { cards } from '../src/content/cards'
 import { hostessById, hostesses, hostessesByTier } from '../src/content/hostesses'
@@ -16,7 +17,11 @@ import { createRng } from '../src/sim/minigames/rng'
 import { createGame, reduceGame } from '../src/sim/state'
 import { legacyCardMap, loadArchive, mapLegacyCardId, SAVE_KEY } from '../src/sim/storage'
 
-const makeGame = (seed = 41) => createGame({ name: '申城客', origin: 'coder', avatar: 'coder_m', age: 27 }, seed)
+const makeGame = (seed = 41) => {
+  const g = createGame({ name: '申城客', origin: 'coder', avatar: 'coder_m', age: 27 }, seed)
+  while (!g.closed) tickMarket(g)
+  return g
+}
 
 function playValidKtvRounds(g: ReturnType<typeof makeGame>): { rounds: LiarsDiceAction[][]; wins: number } {
   const session = g.activeMinigame!
@@ -81,8 +86,11 @@ describe('T027 商K（吹牛骰子）', () => {
     ]).toEqual([500, 1000, 2000, 4000, 10000])
 
     const normalFee = ktvCost(g, 'gold')
-    g.contacts.n12 = 1
-    expect(ktvCost(g, 'gold')).toBeLessThan(normalFee)
+    g.contacts.n12 = 5; g.crew = ['n12']
+    expect(ktvCost(g, 'gold')).toBe(normalFee * .8)
+    const host = { ...g, person: { ...g.person, origin: 'host' as const } }
+    expect(ktvCost({ ...host, crew: [] }, 'gold')).toBe(3200)
+    expect(ktvCost(host, 'gold')).toBe(2560)
 
     // 直接点选红卡陪侍：按其真实档次扣费并准确入座
     g.cash = 50_000
@@ -298,6 +306,7 @@ describe('T027 存档迁移（72→36 卡池 + 旧燃料折现）与无尽模式
 
     // 再推进 2 个月（8 周）进入第 18 年，校验报价、账单与读写档
     for (let m = 0; m < 2; m++) {
+      while (g.pendingLifeEvent) quietLife(g)
       nextMonth(g)
       if (g.pendingStatement) confirmStatement(g)
     }

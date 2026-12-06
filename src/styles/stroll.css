@@ -1,4 +1,4 @@
-/* T024 第二部分：逛逛（上海城区地图 / 18 场所卡 / 此区人物剪影 / 城市事件 / 装备套装） */
+/* 城区地图、场所卡片和城市事件。 */
 
 .stroll-left {
   display: flex;
@@ -131,14 +131,6 @@
 .session-pill.is-night {
   border-color: #5EA6D8;
   color: #A7D4EE;
-}
-
-.familiar-banner {
-  padding: 6px 10px;
-  background: var(--bg-0);
-  border-left: 3px solid var(--gold);
-  color: var(--gold);
-  font-size: 12px;
 }
 
 /* 3 张横排场所卡 */
@@ -398,73 +390,6 @@
 .city-choice-btn strong { font-size: 12px; color: var(--ink); }
 .city-choice-btn small { font-size: 12px; color: var(--gold); }
 
-/* 人物面板：装备套装（集齐 3 件连金线） */
-.equipment-sets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.equip-set-row {
-  padding: 6px;
-  background: var(--bg-1);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.equip-set-row[data-complete=true] {
-  border-color: var(--gold);
-}
-.equip-set-head {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.equip-set-head strong {
-  font-size: 12px;
-  color: var(--gold);
-}
-.equip-set-head small {
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.equip-set-items {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-}
-.equip-set-row[data-complete=true] .equip-set-items::before {
-  content: '';
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 50%;
-  height: 2px;
-  background: var(--gold);
-  z-index: 0;
-}
-.equip-set-items span {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px 4px;
-  font-size: 12px;
-  background: var(--bg-0);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.equip-set-items span svg { width: 12px; height: 12px; flex: none; }
-.equip-set-items [data-owned=false] { color: var(--ink-3); }
-.equip-set-items [data-owned=false] svg { opacity: .28; }
-.equip-set-row[data-complete=true] .equip-set-items [data-owned=true] {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-
 /* 矮屏适配（844x390：隐藏地图只显示 6 城区列表，紧凑场所卡） */
 @media (max-height: 520px) {
   .stroll-map-box { display: none; }
@@ -481,5 +406,4 @@
   .resident-chip img,
   .sil-icon { width: 20px; height: 20px; }
   .city-event-thumb { width: 160px; height: 90px; }
-  .equipment-sets { grid-template-columns: 1fr; }
 }
